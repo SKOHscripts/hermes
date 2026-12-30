@@ -3,6 +3,7 @@ package com.skohscripts.hermes.app
 import com.skohscripts.hermes.core.Milestone
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.forecast.VERSION_ORDER
+import com.skohscripts.hermes.core.insights.DateMove
 import com.skohscripts.hermes.core.insights.Insight
 import com.skohscripts.hermes.core.insights.InsightItem
 import com.skohscripts.hermes.core.insights.InsightKind
@@ -107,7 +108,7 @@ internal class Signs(private val product: List<Reached>, all: List<Reached>, kin
             }
         }
         val pastOfProduct = trackers.firstNotNullOfOrNull { it.record?.past }?.ofProduct
-        val ofProduct = if (read.items.values.sumOf { it.size } < SIGN_ITEMS) emptyList() else lateProduct(read, day, productChances, uncounted) { if (pastOfProduct?.releases.orEmpty().none { it.project == PRODUCT }) unread[null] = SignUnread.NO_PRODUCT_PAST }
+        val ofProduct = if (read.items.values.sumOf { it.size } < SIGN_ITEMS) emptyList() else lateProduct(read, day, insights.mapNotNull { it.release }.associateBy { it.tracker to it.title }, productChances, uncounted) { if (pastOfProduct?.releases.orEmpty().none { it.project == PRODUCT }) unread[null] = SignUnread.NO_PRODUCT_PAST }
         val replays = pastOfProduct?.chancesHeld(PRODUCT).orEmpty().map { (chance, held) -> Replay(chance < UNLIKELY, !held) }
         val worth = reliability(replays, publicLate(0))
         if (worth.signHere && !worth.passes) hidden[null] = worth else {
@@ -162,8 +163,9 @@ internal class Signs(private val product: List<Reached>, all: List<Reached>, kin
     /**
      * K4 on [day] for the releases of the product (insights § The kinds): those that hold too much among what is [read], in the order they were made.
      * The [chances] of all of them are kept, as those that are not counted whole, [uncounted], and [noPast] is told when one could be checked and had no chance, for want of a delivered one.
+     * The releases of the trackers that hold too much are the [late] ones.
      */
-    private suspend fun lateProduct(read: ItemsRead, day: kotlinx.datetime.LocalDate, chances: MutableMap<Long, Int>, uncounted: MutableList<ReleaseCount>, noPast: () -> Unit): List<Insight> {
+    private suspend fun lateProduct(read: ItemsRead, day: kotlinx.datetime.LocalDate, late: Map<Pair<String?, String>, LateRelease>, chances: MutableMap<Long, Int>, uncounted: MutableList<ReleaseCount>, noPast: () -> Unit): List<Insight> {
         val known = trackers.flatMap { read.items.getValue(it) }.associateBy { it.ref }
         val (lines, dates) = withContext(Dispatchers.IO) {
             val book = store.keptReleases(product, read.cached)
@@ -173,7 +175,7 @@ internal class Signs(private val product: List<Reached>, all: List<Reached>, kin
             val counts = whole.filter { one -> one.remaining > 0 && one.left().all { it in known } }
             if (counts.isEmpty()) return@withContext emptyList<ReleaseLine>() to null
             val cached = product.associateWith { read.cached[it] ?: store.workItemsOf(it) }
-            counts.map { book!!.line(it, day) } to ProductDates(store, product, cached, emptyList(), day, shared = false)
+            counts.map { book!!.line(it, day) } to ProductDates(store, product, cached, waitingRows(product, cached, store, LocalDate.parse("$day")), day, shared = false)
         }
         val places by lazy { toDoOrder(trackers, read, "$day") }
         return withContext(Dispatchers.Default) {
@@ -190,10 +192,11 @@ internal class Signs(private val product: List<Reached>, all: List<Reached>, kin
                     val delivery = trackers.first { it.name == name }.profile.deliveryTracker
                     store.milestones(delivery.apiUrl, delivery.project).after(last.title, last.dueDate?.toString(), own.map { it.title }.toSet())?.let { name to it }
                 }.toMap()
-                val made = ProductParts(line.release.id, parts.map { (name, release) -> name to release.title }.toSet(), count.due!!.from?.let { it.source!!.name to it.title })
+                val made = ProductParts(line.release.id, parts.map { (name, release) -> name to release.title }.toSet(), count.due!!.from?.let { it.source!!.name to it.title }, corrected.p85?.let { count.moves(it, late) }.orEmpty())
                 val left = count.left().map(known::getValue).sortedBy { places[it.ref] ?: Int.MAX_VALUE }
-                val late = LateRelease(null, line.release.name, count.due!!.date, chance, count.left(), corrected.p85, next, product = made)
-                holdsTooMuch(late, left, { it.ref !in brought }) { without -> dated.scenario(Asked(without = without.map { "$it" }))?.end?.chance }
+                val waiting = dated.unheld.filter { it.planned != null }.mapNotNull { known[ItemRef(it.wait.tracker, it.wait.item.number)] }.distinct()
+                val release = LateRelease(null, line.release.name, count.due!!.date, chance, count.left(), corrected.p85, next, product = made, waiting = waiting)
+                holdsTooMuch(release, left, { it.ref !in brought }) { without -> dated.scenario(Asked(without = without.map { "$it" }))?.end?.chance }
             }
         }
     }
@@ -214,6 +217,15 @@ internal fun LocalStore.releasesOf(of: Reached, cached: List<WorkItem>, day: kot
 
 /** The work items that remain in what a release of the product counts. */
 internal fun ReleaseCount.left(): Set<ItemRef> = items.filterNot { it.done }.map { it.ref }.toSet()
+
+/** The milestones of a release of the product whose due date moves with its own, [to] its cautious date (insights § The kinds): those due on its day, and those that are [late] by themselves, each to its own cautious date. */
+private fun ReleaseCount.moves(to: kotlinx.datetime.LocalDate, late: Map<Pair<String?, String>, LateRelease>): List<DateMove> = milestones.mapNotNull { part ->
+    val release = part.release!!.takeIf { one -> one.open && part.items.any { !it.done } } ?: return@mapNotNull null
+    val due = release.dueDate ?: return@mapNotNull null
+    val name = part.source!!.name
+    val day = if (due == this.due!!.date) to else late[name to release.title]?.date?.let { minOf(it, to) }
+    day?.takeIf { it > due }?.let { DateMove(name, release.title, release.number, due, it) }
+}
 
 /** What remains of the [release] of a tracker among its work items, as the facts read them (insights § The kinds). */
 internal fun List<InsightItem>.leftIn(release: String): List<InsightItem> = filter { !it.lifted && it.item.milestone == release }

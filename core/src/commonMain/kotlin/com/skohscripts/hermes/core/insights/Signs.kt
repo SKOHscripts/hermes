@@ -16,18 +16,21 @@ private const val FAR_DAYS = 3_650
 
 /**
  * What a release of the product is made of (product R29), beside its [id]: its [parts], the releases of its trackers, by the name of the tracker and the
- * title, and the one [dated] as it is, `null` when its due date was given by hand.
+ * title, the one [dated] as it is, `null` when its due date was given by hand, and the [moves] that its due date asks for.
  */
-data class ProductParts(val id: Long, val parts: Set<Pair<String?, String>>, val dated: Pair<String?, String>?)
+data class ProductParts(val id: Long, val parts: Set<Pair<String?, String>>, val dated: Pair<String?, String>?, val moves: List<DateMove> = emptyList())
+
+/** The milestone [title] of a [tracker], [due] on a day, that moves [to] another one with the release of the product (insights § The kinds); its [number] is 0 when its tracker does not list it. */
+data class DateMove(val tracker: String, val title: String, val number: Long, val due: LocalDate, val to: LocalDate)
 
 /**
  * A release that holds too much (insights K4): its [title] in its [tracker], or that of the [product], its [due] date and its corrected [chance] to hold it,
  * the work items that are [left] in it, and its corrected cautious [date], `null` beyond the horizon. Without [spare] of these
- * its chance is [then], and [next] holds the release that they would go to in each tracker that has one.
+ * its chance is [then], and [next] holds the release that they would go to in each tracker that has one. Those [waiting] for another tracker beyond its [date] are not in the chance.
  */
 data class LateRelease(
     val tracker: String?, val title: String, val due: LocalDate, val chance: Int, val left: Set<ItemRef>, val date: LocalDate?, val next: Map<String?, String> = emptyMap(),
-    val spare: Int = 0, val then: Int = chance, val product: ProductParts? = null,
+    val spare: Int = 0, val then: Int = chance, val product: ProductParts? = null, val waiting: List<InsightItem> = emptyList(),
 ) {
     /** By how many days its cautious date misses its due date. */
     val late: Int get() = date?.let(due::daysUntil) ?: FAR_DAYS

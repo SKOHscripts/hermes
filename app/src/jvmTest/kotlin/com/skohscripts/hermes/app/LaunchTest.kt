@@ -131,7 +131,7 @@ class LaunchTest {
                         "POST /release-notes/{name}/{id}, POST /release-notes/{name}/{id}/delete, POST /release-notes/{name}/{id}/refresh",
                     Permission.DELIVERY_READ to "GET /categorisation, GET /categorisation/suggestions, GET /learning, GET /learning/training, GET /milestones, GET /milestones/{title}, GET /product, GET /product/closest, GET /product/releases/{id}, GET /product/subjects/{name}, GET /report, GET /sync, GET /sync/held, GET /sync/preview, GET /sync/progress, GET /themes, GET /themes/{name}, GET /to-do, GET /work-items, " +
                         "GET /work-items.csv, GET /work-items/similar, GET /work-items/{number}/edit, POST /refresh, POST /refresh/history",
-                    Permission.PROJECT_MANAGE to "POST /links/sync, POST /links/{request}/sync, POST /milestones, POST /milestones/{id}, POST /sync, POST /sync/dry-run, POST /themes, POST /themes/delete, POST /themes/rename",
+                    Permission.PROJECT_MANAGE to "POST /links/sync, POST /links/{request}/sync, POST /milestones, POST /milestones/{id}, POST /product/releases/{id}/dates, POST /sync, POST /sync/dry-run, POST /themes, POST /themes/delete, POST /themes/rename",
                     Permission.WORK_ITEMS_WRITE to "POST /categorisation/suggestions, POST /categorisation/{number}, POST /insights/answer, POST /product/releases, POST /product/releases/{id}, POST /product/releases/{id}/aside, POST /product/same-work, POST /product/subjects/{name}, POST /to-do/initiatives, POST /to-do/limit, POST /work-items/bulk, POST /work-items/similar, POST /work-items/{number}",
                 ),
                 served.groupBy({ it.second }, { it.first }).mapValues { it.value.sorted().joinToString(", ") },

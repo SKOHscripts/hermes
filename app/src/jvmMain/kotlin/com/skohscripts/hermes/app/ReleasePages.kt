@@ -280,14 +280,14 @@ internal fun versionDashboard(
 
 private fun points(line: List<ChartPoint>) = line.joinToString(" ") { "${it.x},${it.y}" }
 
-/** A date of the readiness as a figure: the day, or a dash, and its slip, in a chip when it is late (application-theme R8). */
-internal fun DL.dateFigure(name: String, row: Readiness, date: LocalDate?, none: String? = null) {
+/** A date of the readiness as a figure: the day, or a dash, and its slip, in a chip when it is late (application-theme R8), or what the page says of one that is [onTime]. */
+internal fun DL.dateFigure(name: String, row: Readiness, date: LocalDate?, none: String? = null, onTime: String = message("readiness.onTime")) {
     val slip = row.slip(date)
     when {
         date == null -> figure(message(name), NO_VALUE, none)
         slip == null -> figure(message(name), "$date")
         slip > 0 -> figure(message(name), "$date", message("readiness.late", "$slip"), "watch")
-        else -> figure(message(name), "$date", message("readiness.onTime"))
+        else -> figure(message(name), "$date", onTime)
     }
 }
 

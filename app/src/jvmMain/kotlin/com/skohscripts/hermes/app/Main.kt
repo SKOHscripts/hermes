@@ -607,7 +607,7 @@ private suspend fun serve(
         syncPage(ready.trackers, store, notice, linkSync, err)
         dryRunPages(ready.trackers, store, notice)
         historyPage(ready.trackers, store)
-        productPage(ready.trackers, store, notice, insights)
+        productPage(ready.trackers, store, notice, insights, err)
         loadPage(ready.trackers, store, product.without(Part.LOAD))
         learningPage(profile, record, dataFolder, saidOfTheBase, notice, door?.elsewhere ?: { false })
         trainingPage(ready.trackers, store, profileFile, notice)

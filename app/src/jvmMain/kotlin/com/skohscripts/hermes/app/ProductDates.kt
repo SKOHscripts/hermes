@@ -181,6 +181,14 @@ internal class DatedRelease(
     /** What keeps the cautious date from holding (product R36). */
     val unheld: List<Unheld> = unheld(cautious)
 
+    /** Whether a blocker of another tracker is planned after the cautious date, then after the due date too: the dates, then the chance, are the best case (product R36). */
+    private val waits: Boolean = this.unheld.any { it.planned != null }
+    val missesDue: Boolean = row.dueDate?.let { due -> this.unheld.any { one -> one.planned?.let { it > due } == true } } == true
+    val onTime: String get() = message(if (waits) "productRelease.earliest" else "readiness.onTime")
+
+    /** The message that writes the chance to hold the due date. */
+    val percent: String get() = if (missesDue) "productRelease.atMost" else "readiness.percent"
+
     /** The tracker that ends last in more than half of the trials (product R33), as its rounded share says. */
     val decides: TrackerEnd? get() = ends.forecast?.takeIf { ends.whole }?.trackers?.firstOrNull { it.last > 50 }
 }
@@ -230,17 +238,17 @@ private fun FlowContent.answer(dated: DatedRelease) = p("answer") {
         else -> message("productRelease.answer.dates", "$median", "$cautious", who)
     }
     marked(dates, last.map { one -> { strong { +one.work.name } } })
-    dated.end?.let { heldText(dated.row, it) }?.let { +" $it" }
+    dated.end?.let { if (dated.missesDue && it.chance != null) message("productRelease.answer.atMost", "${it.chance}", "${dated.row.dueDate}") else heldText(dated.row, it) }?.let { +" $it" }
 }
 
 /** So many work items that wait are given on the page of a product release (product R36). */
 private const val UNHELD_SHOWN = 3
 
-private fun FlowContent.unheldLines(unheld: List<Unheld>) {
+private fun FlowContent.unheldLines(unheld: List<Unheld>, due: LocalDate?) {
     for (one in unheld.take(UNHELD_SHOWN)) p {
         val wait = one.wait
         val text = when {
-            one.planned != null -> message("productRelease.unheld", MARK, MARK, "${one.planned}")
+            one.planned != null -> message(if (due != null && one.planned!! > due) "productRelease.unheld.due" else "productRelease.unheld", MARK, MARK, "${one.planned}")
             wait.blocker.status == BlockerStatus.UNREAD -> message("productRelease.unheld.unread", MARK, MARK)
             else -> message("productRelease.unheld.undated", MARK, MARK)
         }
@@ -248,12 +256,13 @@ private fun FlowContent.unheldLines(unheld: List<Unheld>) {
     }
     val more = unheld.size - UNHELD_SHOWN
     if (more > 0) p { a(href = "/product#waiting") { +message("productRelease.unheld.more", more) } }
+    if (unheld.any { it.planned != null }) p(SECONDARY) { +message("productRelease.unheld.best") }
 }
 
 /** The first lines of the card of a product release (product R67): the answer, what keeps its date from holding, and the trackers whose pace says little. */
 internal fun FlowContent.productAnswer(dated: DatedRelease, dates: ProductDates) {
     answer(dated)
-    unheldLines(dated.unheld)
+    unheldLines(dated.unheld, dated.row.dueDate)
     for (one in dated.ends.forecast?.trackers.orEmpty()) {
         val measured = dates.measured(one.work.name)
         if (measured.activeWeeks < MIN_ACTIVE_WEEKS) p(SECONDARY) { +message("productRelease.unreliable", one.work.name, "$MIN_ACTIVE_WEEKS", "${measured.pace.samples.size}") }
@@ -264,9 +273,9 @@ internal fun FlowContent.productAnswer(dated: DatedRelease, dates: ProductDates)
 internal fun DL.productFigures(dated: DatedRelease) {
     val forecast = dated.ends.forecast ?: return
     for ((name, date) in listOf("whatIf.median" to forecast.p50, "dashboard.figure.cautious" to forecast.p85)) {
-        if (dated.ends.whole || date == null) dateFigure(name, dated.row, date, message("corrected.far")) else figure(message(name), "$date", message("productRelease.earliest"))
+        if (dated.ends.whole || date == null) dateFigure(name, dated.row, date, message("corrected.far"), dated.onTime) else figure(message(name), "$date", message("productRelease.earliest"))
     }
-    forecast.chance?.let { figure(message("dashboard.figure.chance", "${dated.row.dueDate}"), percent(it)) }
+    forecast.chance?.let { figure(message("dashboard.figure.chance", "${dated.row.dueDate}"), message(dated.percent, "$it")) }
 }
 
 /** Under the figures of the card (product R67): what the correction rests on, the dates by chance, how a work item counts, and, folded, how the trials are drawn. */

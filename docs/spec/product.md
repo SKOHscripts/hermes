@@ -761,6 +761,7 @@ taken alone.
     `forecast.md` R17), the scope growth (R69), the median date and the cautious date of the trials, and the chance to hold the due date. The dates of R34 bear "at the earliest". A second row
     gives the corrected dates and chance (R35), as on the page of a release of one tracker. There is no projected end, and
     no risk that rests on a date.
+  - The words beside a date and the chance are those of R36 while a blocker keeps the date from holding.
   - Under the figures: what the correction rests on, the dates at 50, 85 and 95 %, how a work item is counted, and,
     folded, how the trials are drawn.
   - "Each tracker at its own pace" is a table of the trackers with a work item in the release: what remains, its median
@@ -796,6 +797,12 @@ taken alone.
     "wip#73, app#12". The form of a change has a box ticked for each part, those that bring nothing included: what is
     left unticked is taken out, and nothing else is. Opened by an insight, it is unfolded, with the due date that the
     insight fills in, says so, and comes back to the insights once saved (`insights.md` R10).
+  - Opened by an insight that this release holds too much (`insights.md` K4), for who has the right `project.manage`, its page starts
+    with the form "Move the due dates of <name>": a box ticked and a day for each milestone that must move, and for
+    the due date given by hand. "Save" writes each ticked date in its tracker, and nothing else of the milestone, then reads that tracker again; the one
+    given by hand is kept in HERMES. The dry run of each tracker holds its own back, as for the form of a milestone (`backlog.md` R17). A date that
+    could not be written stops none of the others: the notice says what came of each. It comes back to the insights. Without a
+    box ticked, or with a day that is not one, nothing is written and the notice says so.
   - "Set aside", on its page, takes a product release out of every list and figure. It deletes nothing: "Set aside
     (<n>)", folded on "Product", lists them, each with "Take back", which gives it back with its parts and its burn-up.
   - A name that is empty, no part, a date that is not one, a parent that the cache does not hold and a part that is no
@@ -873,9 +880,16 @@ taken alone.
   - The page says what the correction rests on, as R64 does, of the product and no longer of the project. With the record
     off, or for a tracker with a work item in the release that the profile excludes, the dates of the trials stand alone.
 - **R36.** When an open item of a release waits for a blocker in another tracker, and the blocker is planned later than
-  the P85 date of the release (by the P85 of the blocker's own release, else by its due date), the page says "This date
-  does not hold: <item> waits for <blocker>, planned on <day>". When the blocker has no date, it says "<item> waits for
+  the P85 date of the release (by the P85 of the blocker's own release, else by its due date), the page says "The cautious
+  date does not hold: <item> waits for <blocker>, planned on <day>", or "Neither the due date nor the cautious date holds: …"
+  when the blocker is planned after the due date too. When the blocker has no date, it says "<item> waits for
   <blocker>, which has no date".
+  - The dates and the chance of a release count the work that remains, never what waits for what (`forecast.md` R4). While a
+    sentence says that a date does not hold, they are the best case, and the page says so everywhere: under the sentences, "The
+    dates and the chances of this page count the work left, not this wait: they are the best case."; beside
+    a date, "at the earliest" in place of "on time". When the blocker is planned after the due date, the chance to hold it is
+    "at most 85 %" among the figures, and in the first sentence "At most 85 % chance to be done by its due date, <day>.". A blocker
+    without a date, or not read, changes none of them: nothing says that it comes late.
   - The sentences stand under the first one of the page, before the figures. Both names lead to their work item, in its
     tracker.
   - The two dates compared are those that a reader sees: the cautious date that the first sentence gives, corrected or
@@ -1507,7 +1521,9 @@ profile of its own, the only one that gives the access "write" (§ Decisions, "T
   ticked (`ProductReleasesPageTest.kt::makesThePastReleases`); a release made by hand and changed, what is refused, a
   part that brings nothing kept by the form, nothing sent to a tracker
   (`ProductReleasesPageTest.kt::makesAReleaseByHand`); the right to write, a shared view, another site
-  (`ProductReleasesPageTest.kt::opensToWhoMayWrite`); kept by the upgrade of a file of an earlier version, by the
+  (`ProductReleasesPageTest.kt::opensToWhoMayWrite`); every due date moved in one press, one that is held back or fails, and who may
+  not (`LateProductReleasesPageTest.kt::movesEveryDateAtOnce`,
+  `LateProductReleasesPageTest.kt::asksForTheDatesItCannotChange`, `LateProductReleasesPageTest.kt::givesTheButtonsOfTheRole`); kept by the upgrade of a file of an earlier version, by the
   encryption and by a transaction that stops (`StorageTest.kt::keepsTheReleasesOfAProduct`,
   `StorageTest.kt::losesNothingWhenTheReleasesCome`, `MigrationTest.kt::encryptsAnInstallationInClear`).
 - R33, R34, R36: the last tracker gives the end, the same seed the same dates, those of the page of its milestone, a
@@ -1874,7 +1890,8 @@ twice, "<name of the tracker> <username>", and `answer`, "same", "apart" or "bac
 `fill-dueDate` when an insight opens it; `POST /product/releases` and `/product/releases/<id>`, with the
 fields `name`, `dueDate`, `part` for each part ticked and `parents`; the first takes the answer to a proposal too, with
 its `part`s and `answer`, "together" or "apart", and the past releases, with `answer`, "past", and `past` for each one
-ticked; `POST /product/releases/<id>/aside`, with `aside`, "yes" or "no" (R68).
+ticked; `POST /product/releases/<id>/aside`, with `aside`, "yes" or "no" (R68); `POST /product/releases/<id>/dates`, with `move`, a
+milestone or `hand`, once for each date ticked, and its day in `due-` and that value, percent-encoded, which asks for the right `project.manage` (R68).
 The address of a work item takes the name of its tracker,
 `/work-items/<name>/<number>/edit` and `/categorisation/<name>/<number>`, and that of a milestone too,
 `/milestones/<name>/<id>`, as does the address of a creation, `/milestones/<name>`, and those of a theme,
@@ -2377,6 +2394,12 @@ repeated for several.
   with a bound that is certain: the last of several dates is never before one of them, whatever their law. The bound is not
   in the replay that says how often these dates held, which reads the sum alone: with it, the dates can only have held
   more often. "Of <n> past releases given under 33 %" sorts them by that chance too, without the bound. Set aside: multiplying the chances of the trackers, which are late together.
+- **The wait is right, and the chance is the best case** (2026-12-30, #220, R36): with its due date moved to its cautious date, a page
+  said "This date does not hold", "85 %" and "on time" at once. Each was computed as it should be: the trials draw how fast the work left
+  is done, and the sentence reads the plan. A work item cannot be done before what it waits for, so that the
+  sentence decides, and the others say what they are, a bound. Set aside: drawing the end of the blocker's release in the trials, which no
+  replay has measured, as no public project says what waits for what in another; and hiding the chance, which stays useful once
+  the work item is moved.
 - **The two dates of a blocker and of a release are the ones a reader sees** (2026-12-30, #259, R36): each page gives its
   first date by its own past, and the reader follows the link to find the same day. Set aside: the P85 of the trials on both
   sides, which could say that a date does not hold beside two dates that agree.

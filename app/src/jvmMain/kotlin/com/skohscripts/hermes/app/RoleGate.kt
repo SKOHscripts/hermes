@@ -170,6 +170,8 @@ internal fun permissionFor(method: HttpMethod, path: String): Permission? {
         under("/milestones", "/themes", "/sync") -> if (read) Permission.DELIVERY_READ else Permission.PROJECT_MANAGE
         // What is said of people changes the report of everyone (product R74).
         path == "/product/people" -> Permission.ADMIN_SETTINGS
+        // Its dates are those of the milestones, which it writes in the trackers (product R68).
+        under("/product/releases") && path.endsWith("/dates") && !read -> Permission.PROJECT_MANAGE
         under("/work-items", "/categorisation", "/to-do", "/report", INSIGHTS_PAGE, "/product") || path == "/work-items.csv" -> if (read) Permission.DELIVERY_READ else Permission.WORK_ITEMS_WRITE
         path == "/settings" || path == "/settings/secrets" || path == "/settings/menu-entry" -> Permission.OWN_SETTINGS
         path == "/history" && read -> Permission.HISTORY_READ

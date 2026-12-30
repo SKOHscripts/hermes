@@ -477,7 +477,7 @@ class ProductReleasesPageTest {
         pages(unread, reached(unread)) { client -> assertTrue("without new: never read." in card(client.read("/product/releases/$other"))) }
     }
 
-    /** product R36, R67: the page says beside its date the work items that wait for a blocker of another tracker planned later, by the page of its release or its due date, or without a date, with a link to each; the tables bear a mark; one planned before is not said. */
+    /** product R36, R67: the page says beside its date the work items that wait for a blocker of another tracker planned later, by the page of its release or its due date, or without a date, with a link to each; its dates and its chance are then the best case; the tables bear a mark; one planned before is not said. */
     @Test
     fun saysTheDateThatDoesNotHold() {
         holdThePaces()
@@ -488,10 +488,17 @@ class ProductReleasesPageTest {
             waits(1L to 2L, 2L to 1L)
             val html = client.read("/product/releases/$id")
             val card = card(html)
-            val held = "This date does not hold: app#1 Item 1 of app waits for site#2 Item 2 of site, planned on 2026-09-30."
-            assertTrue(card.substringAfter("2026-04-30.").trim().startsWith("$held app#2 Item 2 of app waits for site#1 Item 1 of site, which has no date. Today"), card)
+            val held = "Neither the due date nor the cautious date holds: app#1 Item 1 of app waits for site#2 Item 2 of site, planned on 2026-09-30."
+            assertTrue(card.substringAfter("2026-04-30.").trim().startsWith("$held app#2 Item 2 of app waits for site#1 Item 1 of site, which has no date. The dates and the chances of this page count the work left, not this wait: they are the best case. Today"), card)
+            assertTrue("At most 100 % chance to be done by its due date, 2026-04-30. Neither" in card && "at the earliest" in card && "at most 100 %" in card && "on time" !in card, card)
             assertTrue("href=\"${at("site", 2)}\"" in html.substringBefore("Today, each tracker"), html)
             assertTrue("does not hold" in table(client.read("/product"), "product-releases").single()[5])
+
+            // Planned before the due date, it changes nothing of the chance.
+            hold("site", listOf(item("site", 2, "Autumn")), listOf(Milestone(31, "Autumn", true, dueDate = "2026-04-27")))
+            waits(1L to 2L)
+            val cautious = card(client.read("/product/releases/$id"))
+            assertTrue("The cautious date does not hold: app#1 Item 1 of app waits for site#2 Item 2 of site, planned on 2026-04-27." in cautious && "at the earliest" in cautious && "t most" !in cautious, cautious)
 
             // The page of its release gives a date before this one.
             hold("site", listOf(item("site", 2, "Autumn")) + (1..26).map { week -> item("site", 100L + week, closed = "${LocalDate.parse(today).minusDays(7L * week - 3)}", created = "2025-01-05") }, listOf(Milestone(31, "Autumn", true, dueDate = "2026-09-30")))

@@ -312,7 +312,7 @@ internal val FEATURES: List<Feature> = listOf(
     Feature("product", "/product", "trackers", setOf(Need.SEVERAL_TRACKERS), since = "1.2.0"),
     Feature(
         "product-release", "/product", "product-releases", setOf(Need.SEVERAL_TRACKERS), "POST /product/releases",
-        setOf("GET /product/releases/{id}", "POST /product/releases/{id}", "POST /product/releases/{id}/aside"), since = "1.3.0",
+        setOf("GET /product/releases/{id}", "POST /product/releases/{id}", "POST /product/releases/{id}/aside", "POST /product/releases/{id}/dates"), since = "1.3.0",
     ),
     Feature("past-releases", "/product", "product-releases", setOf(Need.SEVERAL_TRACKERS), since = "1.5.0"),
     Feature("product-dates", "/product", "product-releases", setOf(Need.SEVERAL_TRACKERS), since = "1.4.0"),

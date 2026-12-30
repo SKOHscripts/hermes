@@ -326,8 +326,9 @@ same past weeks for every tracker, and the release ends with the last of them. T
 
 - when a tracker did fewer than 2 work items in the last 26 weeks, or could not be read whole, the dates are "at the
   earliest": HERMES names this tracker and says why;
-- "This date does not hold" names a work item that waits for another tracker, where its blocker is planned later. Move
-  one of the two, or remove the link if it no longer holds;
+- "The cautious date does not hold" names a work item that waits for another tracker, where its blocker is planned later,
+  and "Neither the due date nor the cautious date holds" says that it is planned after the due date too. The dates and the chance
+  count the work left, not this wait: read them as the best case. Move one of the two, or remove the link if it no longer holds;
 - the dates are corrected by what past releases really took: those of the product from the first one delivered, those of
   its trackers and of public projects until then.
 

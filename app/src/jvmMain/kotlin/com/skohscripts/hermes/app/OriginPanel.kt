@@ -83,13 +83,13 @@ internal fun correctionText(correction: Correction, names: Map<BaseProject, Stri
 internal fun correctedDate(date: LocalDate?): String = date?.toString() ?: message("corrected.far")
 
 /** The [corrected] figures of the release of [row], in a row of their own under the current ones (machine-learning R64), with what the [past] that [project] reads says of the chance (R65). */
-internal fun FlowContent.correctedFigures(row: Readiness, corrected: CorrectedDates, past: Past, project: BaseProject) = dl("figures") {
-    dateFigure("corrected.figure.half", row, corrected.p50, message("corrected.far"))
-    dateFigure("corrected.figure.cautious", row, corrected.p85, message("corrected.far"))
+internal fun FlowContent.correctedFigures(row: Readiness, corrected: CorrectedDates, past: Past, project: BaseProject, onTime: String = message("readiness.onTime"), percent: String = "readiness.percent") = dl("figures") {
+    dateFigure("corrected.figure.half", row, corrected.p50, message("corrected.far"), onTime)
+    dateFigure("corrected.figure.cautious", row, corrected.p85, message("corrected.far"), onTime)
     corrected.chance?.let { chance ->
         val worth = chanceWorth(row, corrected, past, project)
         val note = worth?.let { if (it.releases < WORTH_RELEASES) message("corrected.chance.few") else message("corrected.chance.worth", it.held, it.releases, message("origin.third.${it.third}")) }
-        figure(message("corrected.figure.chance", "${row.dueDate}"), message("readiness.percent", "$chance"), note)
+        figure(message("corrected.figure.chance", "${row.dueDate}"), message(percent, "$chance"), note)
     }
 }
 

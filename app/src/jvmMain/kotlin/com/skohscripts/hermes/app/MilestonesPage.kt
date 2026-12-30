@@ -166,6 +166,14 @@ internal fun Application.milestonesPage(
     }
 }
 
+/** What [write] makes of a milestone of this tracker, which is then read again; or what it would have made of it while the dry run is on, with the sentence that says so (dry-run R13). */
+internal suspend fun Reached.writeMilestone(store: LocalStore, write: suspend DeliveryTracker.() -> Milestone): Pair<Milestone, String?> {
+    val planning = dryRun.planning(tracker)
+    val saved = (planning ?: tracker).write()
+    if (planning == null) refreshCache(tracker, store, profile.deliveryTracker, tracking(), record, moved)
+    return saved to planning?.projectNotice()
+}
+
 /** The names of the trackers that the filter of this call keeps, among the [names] of its page (product R43). */
 internal fun ApplicationCall.keptTrackers(names: List<String>): List<String> = keptTrackers(request.queryParameters.getAll("tracker").orEmpty(), names)
 
@@ -196,11 +204,9 @@ private fun Route.writeRoutes(of: Reached, names: List<String>, store: LocalStor
             notice.set(of.said(message("milestones.badDate")), failed = true)
         } else {
             try {
-                val planning = of.dryRun.planning(of.tracker)
-                val saved = (planning ?: of.tracker).write(MilestoneChange(form["title"].orEmpty().trim(), dates[0], dates[1], form["description"].orEmpty()))
-                if (planning == null) refreshCache(of.tracker, store, delivery, of.tracking(), of.record, of.moved)
-                val left = if (planning == null && asksOpen(form["state"]) == false) stillOpen(call, saved.title) else null
-                notice.set(Said(of.said(planning?.projectNotice() ?: message(done, saved.title)), failed = false, listOfNotNull(left)))
+                val (saved, held) = of.writeMilestone(store) { write(MilestoneChange(form["title"].orEmpty().trim(), dates[0], dates[1], form["description"].orEmpty())) }
+                val left = if (held == null && asksOpen(form["state"]) == false) stillOpen(call, saved.title) else null
+                notice.set(Said(of.said(held ?: message(done, saved.title)), failed = false, listOfNotNull(left)))
             } catch (e: TrackerException) {
                 val failed = of.said(message("milestones.failed", e.message.orEmpty()))
                 err("milestones: $failed")
