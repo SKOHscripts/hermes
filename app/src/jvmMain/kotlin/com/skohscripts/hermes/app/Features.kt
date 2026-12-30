@@ -347,6 +347,7 @@ internal val FEATURES: List<Feature> = listOf(
     Feature(
         "learned-from", "/learning", "training", BASE, "POST $TRAINING_PAGE/selection", setOf("GET $TRAINING_PAGE", "POST $TRAINING_PAGE/contributions"), since = "1.4.0",
     ),
+    Feature("learned-texts", "/learning", "training", BASE + Need.CRITERIA, "GET $TRAINING_PAGE", since = "1.6.0"),
     Feature("forget", "/learning", "forget", setOf(Need.NOT_A_DEMO), "POST /learning/forget"),
 
     setting("language", "language"),

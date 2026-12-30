@@ -63,19 +63,21 @@ encrypted as your data is; the 3 newest stay. Each version opens its own copies:
 
 | To go back to | Copy of `hermes.db` | Copy of `learning.db` |
 |---|---|---|
-| 1.4.0 | `hermes-v16-<day>.db` | none: this version opens `learning.db` as it is, so leave it; then see "A tracker added since" below |
+| 1.5.0 | none: this version opens `hermes.db` as it is, so leave it | `learning-v4-<day>.db` |
+| 1.4.0 | `hermes-v16-<day>.db` | `learning-v4-<day>.db`; from 1.5.0, none: leave `learning.db` as it is. Then see "A tracker added since" below |
 | 1.3.0 | `hermes-v15-<day>.db` | `learning-v3-<day>.db` |
 | 1.2.0 | `hermes-v11-<day>.db` | none: see "The history" below |
 
-First check that the copy is there, and take the newest of its number. Quit HERMES, move `hermes.db` away, and any file
-whose name starts with `hermes.db-`, then move the copy to `~/.local/share/hermes/hermes.db`. Do the same with the history,
-below, then install the version before: the lines of the installation, with `releases/download/v1.4.0` in place of
-`releases/latest/download`. What you did in HERMES since the update is lost, your settings and your links among it; what
-it wrote in your trackers stays there.
+First check that the copy is there, and take the newest of its number. Where the table says none, that file stays in its place.
+Quit HERMES, move `hermes.db` away, and any file whose name starts with `hermes.db-`, then move the copy to
+`~/.local/share/hermes/hermes.db`. Do the same with the history, below, then install the version before: the lines of the
+installation, with `releases/download/v1.5.0` in place of `releases/latest/download`. With a copy of `hermes.db`, what you did in
+HERMES since the update is lost, your settings and your links among it; what it wrote in your trackers stays there.
 
 - **The history** recorded in `learning.db` changes of format too, and has its own copy in the same folder:
-  `learning-v3-<day>.db` is the one that version 1.3.0 opens. Move `learning.db` away, and any file whose name starts with
-  `learning.db-`, then move the copy to `~/.local/share/hermes/learning.db`. What was recorded since that copy is missing.
+  `learning-v4-<day>.db` is the one that versions 1.4.0 and 1.5.0 open, `learning-v3-<day>.db` that of version 1.3.0. Move
+  `learning.db` away, and any file whose name starts with `learning.db-`, then move the copy to
+  `~/.local/share/hermes/learning.db`. What was recorded since that copy is missing, your answers "Not this" among it.
   Version 1.3.0 itself kept no such copy: to go back from it to version 1.2.0, move the file away, start that version, then
   press "Restore the copy of <day>" on the page "Learning", for the last day before the update.
 - **A tracker added since**: if you added or followed one since the update, `learning.db` holds its past releases too, and version 1.4.0 corrects the
@@ -83,8 +85,8 @@ it wrote in your trackers stays there.
   What was recorded since that copy is missing. HERMES keeps the copies of the last 7 days and the first one of each of the last 4 weeks, so do it
   within the month: after that, only "Forget what was learned" takes this past away, with all the rest of the history.
 - **Your profile**: the version before refuses a key that it does not know, such as `learning.load` for version 1.4.0, and names
-  it when it starts; take it out. If you added a tracker since the update, or changed one on its page, your profile now lists its
-  trackers, in `product`. HERMES kept the one from before beside it, in `~/.config/hermes`: move `profile.json` away, then rename
+  it when it starts; take it out. To go back to version 1.4.0 or before, when you have added a tracker since, or changed one on its page:
+  your profile now lists its trackers, in `product`. HERMES kept the one from before beside it, in `~/.config/hermes`: move `profile.json` away, then rename
   `profile.json.before-product-<day>` to `profile.json`. What you changed in your settings since that day is not in it.
 - When HERMES cannot keep that copy, because the disk is full for example, it changes nothing, says why, and does not
   start: free some space, then start it again, or go on with the version before. For `learning.db` alone, it starts, and
