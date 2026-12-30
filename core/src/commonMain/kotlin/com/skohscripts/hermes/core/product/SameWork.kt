@@ -5,6 +5,7 @@ import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.core.guards.fold
 import com.skohscripts.hermes.core.learning.ComparedText
 import com.skohscripts.hermes.core.learning.HABIT
+import com.skohscripts.hermes.core.learning.OwnWriting
 import com.skohscripts.hermes.core.learning.Resemblance
 import com.skohscripts.hermes.core.learning.TermVector
 import com.skohscripts.hermes.core.learning.comparedText
@@ -26,9 +27,9 @@ data class Alike(val one: ItemRef, val other: ItemRef, val sameTitle: Boolean, v
 /** What is compared of a [title]: without case, accents, spaces or hyphens (product R16); `null` for one of a single word. */
 private fun titleKey(title: String): String? = if (fold(title).none { it.isWhitespace() }) null else compared(title)
 
-/** The text of each of the [items] that is compared, without the lines that are a habit of its tracker: those of a form or of a template. */
-fun ownTexts(items: Map<ItemRef, WorkItem>): Map<ItemRef, String> {
-    val texts = items.mapValues { (_, item) -> comparedText(item) }
+/** The text of each of the [items] that is compared, without what HERMES [wrote] nor the lines that are a habit of its tracker: those of a form or of a template. */
+fun ownTexts(items: Map<ItemRef, WorkItem>, wrote: OwnWriting = OwnWriting()): Map<ItemRef, String> {
+    val texts = items.mapValues { (_, item) -> comparedText(item, wrote) }
     val borne = HashMap<Pair<String?, String>, Int>()
     for ((ref, text) in texts) for (line in linesOf(text).toSet()) (ref.tracker to line).let { borne[it] = (borne[it] ?: 0) + 1 }
     return texts.mapValues { (ref, text) -> linesOf(text).filter { borne.getValue(ref.tracker to it) <= HABIT }.joinToString("\n") }

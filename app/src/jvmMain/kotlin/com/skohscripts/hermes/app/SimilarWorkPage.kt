@@ -2,6 +2,7 @@ package com.skohscripts.hermes.app
 
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemState
+import com.skohscripts.hermes.core.learning.OwnWriting
 import com.skohscripts.hermes.core.links.RequestLink
 import com.skohscripts.hermes.core.product.AnsweredPair
 import com.skohscripts.hermes.core.product.Close
@@ -57,7 +58,7 @@ internal class SameTitle(val ref: ItemRef, val item: WorkItem, val refused: Bool
 internal class SimilarWorks(val product: List<Reached>, private val store: LocalStore, today: () -> LocalDate) {
     val trackers: List<Reached> = product.filter { it.isCompared }
     val links = ConfirmedLinks(product, store)
-    private val texts = Drawn<SimilarWork>(trackers, store, today) { items, _, before -> SimilarWork(items, before) }
+    private val texts = Drawn<SimilarWork>(trackers, store, today) { items, _, before -> SimilarWork(items, before, OwnWriting(product.map { it.profile })) }
 
     /** How many work items it leaves out. */
     val older: Int get() = texts.older

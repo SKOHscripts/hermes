@@ -45,7 +45,7 @@ class ResemblanceTest {
 
     /**
      * machine-learning R32: what HERMES wrote itself is never compared: its blocks between the default markers or those of the profile, the section of a request,
-     * and the blocked-by section under any heading that the profile accepts; a start without an end leaves out nothing but itself.
+     * the blocked-by section under any heading that the profile accepts, and the line of a related work item, alone on its line; a start without an end leaves out nothing but itself.
      */
     @Test
     fun leavesOutWhatHermesWrote() {
@@ -77,5 +77,7 @@ class ResemblanceTest {
         val requests = RequestTrackerSettings("redmine", "https://requests.example", steeringSection = SteeringSectionSettings(markers, emptyList()))
         assertEquals(listOf("before", "after"), compared(section(markers), OwnWriting(listOf(profile.copy(requestTracker = requests)))))
         assertEquals(listOf("before", "after"), compared("Before ${dependencies.steeringMarkers.start} after"))
+        assertEquals(listOf("before", "after"), compared("Before\r\n\r\nRelated to https://requests.example/issues/7\r\n\r\nEn rapport avec https://requests.example/issues/8\nafter"))
+        assertEquals(listOf("related", "to", "the", "form"), compared("Related to the form https://requests.example/issues/7"))
     }
 }

@@ -6,6 +6,8 @@ import com.skohscripts.hermes.conformance.RedmineIssue
 import com.skohscripts.hermes.conformance.RedmineRelation
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemState
+import com.skohscripts.hermes.core.learning.OwnWriting
+import com.skohscripts.hermes.core.learning.comparedText
 import com.skohscripts.hermes.core.links.RequestLink
 import com.skohscripts.hermes.core.product.ItemRef
 import com.skohscripts.hermes.core.product.LinkKind
@@ -174,6 +176,29 @@ class RequestLinksTest {
             assertEquals(HttpStatusCode.NotFound, client.get("/work-items/desk/13/edit").status)
             assertEquals(HttpStatusCode.NotFound, client.post("/work-items/desk/13") { setBody(FormDataContent(Parameters.build { append("description", "x") })) }.status)
             assertEquals(1, writes())
+        }
+    }
+
+    /** machine-learning R32: neither the line of a related work item, in either language, nor the section written in a request is compared: its text is what the team wrote. */
+    @Test
+    fun comparesNothingThatItWrote() {
+        for (language in listOf("en", "fr")) with(World()) {
+            useLanguage(language)
+            try {
+                hold(requests = arrayOf(close13, request(14, text = "The page is blank.")))
+                pages { client ->
+                    client.confirm("related description")
+                    client.confirm("blocks description", "desk#14")
+                }
+            } finally {
+                useLanguage("en")
+            }
+            assertEquals(2, desk.writeAttempts)
+            val wrote = OwnWriting(reached.map { it.profile })
+            for ((id, text) in mapOf(13L to close13.description, 14L to "The page is blank.")) {
+                assertTrue(desk.description(id).startsWith(text) && "/issues/12" in desk.description(id), desk.description(id))
+                assertEquals(listOf("Title", text), comparedText(WorkItem(id, "Title", WorkItemState.OPEN, "", desk.description(id)), wrote).lines().filter { it.isNotBlank() }.map { it.trim() })
+            }
         }
     }
 

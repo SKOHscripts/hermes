@@ -3,6 +3,7 @@ package com.skohscripts.hermes.app
 import com.skohscripts.hermes.core.WorkItem
 import com.skohscripts.hermes.core.WorkItemState
 import com.skohscripts.hermes.core.dependencies.BlockerStatus
+import com.skohscripts.hermes.core.learning.OwnWriting
 import com.skohscripts.hermes.core.learning.Resemblance
 import com.skohscripts.hermes.core.product.Alike
 import com.skohscripts.hermes.core.product.AnsweredPair
@@ -173,9 +174,10 @@ internal class SameWorks(private val product: List<Reached>, private val store: 
 
     private val texts = Drawn<Compared>(trackers, store, today) { items, day, _ ->
         val since = "${day.minusDays(LIVE_DAYS)}"
+        val wrote = OwnWriting(product.map { it.profile })
         val live = items.filterValues { it.state == WorkItemState.OPEN || it.closedAt.orEmpty().take(since.length) >= since }.keys
         // Their habits are those of each tracker: each is prepared on its own.
-        val written = items.entries.groupBy({ it.key.tracker }) { it.toPair() }.values.map { all -> async { ownTexts(all.toMap()) } }.awaitAll().fold(emptyMap<ItemRef, String>()) { sum, one -> sum + one }
+        val written = items.entries.groupBy({ it.key.tracker }) { it.toPair() }.values.map { all -> async { ownTexts(all.toMap(), wrote) } }.awaitAll().fold(emptyMap<ItemRef, String>()) { sum, one -> sum + one }
         val resemblance = Resemblance(written.values.asSequence())
         Compared(alike(items, live, written, resemblance), written, resemblance)
     }
