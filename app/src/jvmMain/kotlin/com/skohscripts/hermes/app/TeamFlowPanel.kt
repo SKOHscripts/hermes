@@ -131,7 +131,7 @@ private fun FlowContent.flowOf(flow: TeamFlow) {
             column("state", Kind.TEXT, 2) { +it.state },
             column("milestone", Kind.TEXT, 3) { +it.release.orEmpty() },
             column("age", Kind.NUMBER) { +days(it.ageDays) },
-            column("level", Kind.TEXT) { row ->
+            column("level", Kind.TEXT, 2) { row ->
                 +message("flow.level.${row.level.name.lowercase()}")
                 val usual = row.usual
                 if (usual != null) under { +(usual.p90?.let { message("flow.level.usual", it, usual.count) } ?: message("flow.level.open", usual.count)) } else if (delivery.days != null) +" ${message("flow.level.delivery")}"

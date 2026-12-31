@@ -137,7 +137,7 @@ class BacklogPageTest {
         // No closed dated item: no delivery time, and no threshold to rate against.
         cache(dated(item(3, "state::doing"), "2026-02-25T10:00:00Z"), dated(item(5, "state::review"), "2026-01-10T10:00:00Z"))
         val undated = panel("/work-items")
-        assertTrue("with fewer than 20 past stays, with the delivery time.</p>" in undated && "<td class=\"col-text\">within bounds</td>" in undated, undated)
+        assertTrue("with fewer than 20 past stays, with the delivery time.</p>" in undated && "<td class=\"col-text fold-2\">within bounds</td>" in undated, undated)
         assertFalse("Delivery time:" in undated, undated)
         cache(dated(item(5, "state::review"), "2026-01-10T10:00:00Z"))
         assertTrue("<p>Stuck work items: no open work item is in an upstream state.</p>" in panel("/work-items"))

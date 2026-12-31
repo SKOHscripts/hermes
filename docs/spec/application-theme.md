@@ -264,7 +264,7 @@ no value of its own and nothing fetched from elsewhere.
   | "Themes" | name, progress, edit | open | by state | the tracker when the product has several | |
   | "Categorise" | work item, fix | score | the tracker when the product has several | author, created | |
   | "Bottlenecks" | state, median age | open, oldest age | oldest work item | | |
-  | "Stuck work items" | item, age, level | state | release, first day to leave the state | second day | |
+  | "Stuck work items" | item, age | state, level | release, first day to leave the state | second day | |
   | "Product", trackers | tracker, open | closed, next release | access, last reading | provider | |
   | "Product", waiting | item, blocked by, days | state, release | assignee | | |
   | the releases of the product | name, probable end | progress, remaining, due date | scope growth | state | trackers |
@@ -1222,6 +1222,8 @@ node tools/layout_check.mjs http://127.0.0.1:8000   # R17: exit 1 when a page of
   towards the start of the line, where a page cannot scroll: it is never wider than the window less its margins,
   and the layout check lists a panel that the window cuts. Pitfall: the check of CI runs on the
   demo in English, whose words are shorter; a table that fits there may not in French.
+- **"Level" folds on a phone** (2026-12-31, #490): in "Stuck work items", the sentence under it made the table 42 px wider than its card at
+  360 px, in a column of three words. Nobody saw it before: the former demo had too little past for that sentence.
 - **A main button in a folded panel** (2026-12-25, #245, choice of the implementation): on "Links" the main
   button is "Record the link", in the panel "New link", folded when the page has links. The line that opens the
   panel is what R28 measures: the button is one press away, and an open form of four fields above every table
