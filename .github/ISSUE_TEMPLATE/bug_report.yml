@@ -51,7 +51,7 @@ body:
     id: version
     attributes:
       label: Version
-      description: Shown in the "About" screen, or the commit when you build from source.
+      description: At the foot of every page or in the "About" screen, or the commit when you build from source.
     validations:
       required: true
   - type: input
