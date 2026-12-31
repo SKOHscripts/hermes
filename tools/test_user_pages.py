@@ -47,6 +47,22 @@ class UserPagesTest(unittest.TestCase):
         self.assertIn("\n## Follow the work\n", readme)
         self.assertIn("\n## License\n", readme)
 
+    def test_film_is_shown(self):
+        """film R9, R10: "What HERMES does" shows the film under its first paragraph, with every sentence of it in text and its music; the README shows its picture first, which leads to that page."""
+        page = (ROOT / "docs/about/index.md").read_text(encoding="utf-8")
+        title, first, film, text = page.split("\n\n")[:4]
+        self.assertTrue(title.startswith("# ") and first.startswith("HERMES helps"))
+        self.assertRegex(film, r"^!\[HERMES in 75 seconds: [^\]]+\]\(film\.mp4\)$")
+        self.assertIn("(#what-the-film-shows)", text)
+        script = json.loads((ROOT / "tools/film/script.json").read_text(encoding="utf-8"))
+        said = [it["say"].replace("{count}", "five") for it in (script["opening"], *script["shots"], script["closing"]) if it["say"]]
+        shown = page.split("\n## What the film shows\n", 1)[1]
+        self.assertEqual(said, re.findall(r'^\d\. "([^"]+)":', shown, re.MULTILINE))
+        self.assertIn("CC0 1.0", shown)
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        picture = re.search(r"^\[!\[[^\]]+\]\(docs/about/film-play\.jpg\)\]\(https://skohscripts\.github\.io/hermes/about/\)$", readme, re.MULTILINE)
+        self.assertLess(picture.end(), readme.index("> [!WARNING]"))
+
     def test_use_says_how_to_install(self):
         """user-pages R5: the page names the released files, and its first profile is the shortest the schema takes."""
         page = (ROOT / "docs/about/use.md").read_text(encoding="utf-8")

@@ -7,13 +7,14 @@ import os
 import pathlib
 import re
 import shutil
+import struct
 import subprocess
 import tempfile
 import threading
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-FILM = ROOT / "tools" / "film"
+FILM, ABOUT = ROOT / "tools" / "film", ROOT / "docs" / "about"
 SCRIPT = json.loads((FILM / "script.json").read_text(encoding="utf-8"))
 SPEC = (ROOT / "docs" / "spec" / "film.md").read_text(encoding="utf-8")
 DRIVER = """for (const name of ["playwright-core", "playwright"]) try { require(name); process.exit(0); } catch {} process.exit(1);"""
@@ -81,7 +82,44 @@ class CommandTest(unittest.TestCase):
                 self.assertRegex(said, r"^usage: node tools/film/film\.mjs ")
 
 
+def boxes(data: bytes, start: int = 0, end: int = None):
+    """The boxes of an MP4 file: their name, where their content starts and where it ends."""
+    end = len(data) if end is None else end
+    while start < end:
+        size, name = struct.unpack(">I4s", data[start:start + 8])
+        yield name.decode("latin-1"), start + 8, start + size
+        start += size
+
+
+def box(data: bytes, *path: str) -> list:
+    """The contents of the boxes at [path] in an MP4 file."""
+    found = [(0, len(data))]
+    for name in path:
+        found = [(first, last) for start, end in found for it, first, last in boxes(data, start, end) if it == name]
+    return [data[start:end] for start, end in found]
+
+
 class FilmTest(unittest.TestCase):
+    def test_film(self):
+        """film R1: the film lasts what its script says, in 1920 by 1080 at 30 images a second, in H.264 and AAC, weighs 9 MB at most, starts to play before its end is loaded, and carries no date and no tag; its pictures weigh 200 kB at most."""
+        film = (ABOUT / "film.mp4").read_bytes()
+        self.assertLessEqual(len(film), 9e6)
+        order = [name for name, _, _ in boxes(film)]
+        self.assertLess(order.index("moov"), order.index("mdat"))
+        created, _, scale, length = struct.unpack(">4I", box(film, "moov", "mvhd")[0][4:20])
+        self.assertEqual(0, created)
+        self.assertAlmostEqual(second(SCRIPT["end"]), length / scale, delta=.1)
+        width, height = struct.unpack(">2I", box(film, "moov", "trak", "tkhd")[0][-8:])
+        self.assertEqual((1920, 1080), (width >> 16, height >> 16))
+        formats = box(film, "moov", "trak", "mdia", "minf", "stbl", "stsd")
+        self.assertEqual([b"avc1", b"mp4a"], [it[12:16] for it in formats])
+        images = struct.unpack(">2I", box(film, "moov", "trak", "mdia", "minf", "stbl", "stsz")[0][4:12])[1]
+        self.assertEqual(round(second(SCRIPT["end"]) * 30), images)
+        for tag in (b"\xa9nam", b"\xa9day", b"\xa9ART", b"\xa9cmt"):
+            self.assertNotIn(tag, film[:film.index(b"mdat")])
+        for picture in ("film.jpg", "film-play.jpg"):
+            self.assertLessEqual((ABOUT / picture).stat().st_size, 200_000)
+
     def test_music(self):
         """film R8: the repository keeps the music, with its title, author, address, licence, day and checksum; its second part comes with the main question."""
         notes = (FILM / "MUSIC.md").read_text(encoding="utf-8")

@@ -5,6 +5,10 @@ stakeholders ask for changes, and a *delivery tracker*, where the team plans and
 consistent, and answers the questions a team lead or a product owner asks every week: what comes next, what is
 blocked, will this version be on time?
 
+![HERMES in 75 seconds: a film with music and without a voice, whose text is on this page](film.mp4)
+
+The film has no voice: [what it says and shows](#what-the-film-shows) is written below.
+
 It is for teams that steer several products or versions at once, with stakeholders who need a say in priorities. It
 works alongside the trackers: they stay the source of the work, HERMES never deletes anything in them, and every
 change it writes says why. One HERMES can steer several of them together, on GitLab and on GitHub
@@ -56,3 +60,24 @@ each one needs.
 
 The rebuilt HERMES keeps these features, made generic: nothing in its core assumes a given tracker, label scheme or
 workflow ([plan](../plan/README.md#goals)).
+
+## What the film shows
+
+The pages of HERMES on its demo, an invented City Library, on 2026-12-31. The words between quotes are written above
+each page.
+
+1. "Your trackers list the work": a long list of work items.
+2. "HERMES helps you steer it": the home page says what moved in a week. The cautious date of a release went 8 working
+   days later.
+3. "It shows what nobody asked about, with the figures": a release has a chance of 30 % to be done by its due date;
+   then two teams do the same work, each in its own tracker.
+4. "What comes next, in order, and why": the first work item of the list unblocks four others.
+5. "By when, really?": another release has a 40 % chance to be done by its due date.
+6. "Machine learning, trained on your past releases": at the pace of the team alone, this chance would be 100 %. With
+   what past releases really took, it is 40 %.
+7. "And without these five?": the five work items that HERMES says to take out are ticked, and the chance becomes 86 %.
+8. "Each request, followed to the work that answers it": a request is resolved while its work is still open.
+9. "Free software, on your machine": the name of HERMES and its address, github.com/SKOHscripts/hermes.
+
+The music is ["Spring On The Horizon"](https://freemusicarchive.org/music/holiznacc0/background-music/spring-on-the-horizon/)
+by HoliznaCC0, under CC0 1.0.

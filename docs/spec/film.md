@@ -3,11 +3,10 @@
 _Role: the film of about one minute that shows what HERMES does to whoever finds it on GitHub or on its site: what it
 shows, its music, how it is made again from the demo, and where it is shown. Files covered: `tools/film/film.mjs`,
 `tools/film/stage.js`, `tools/film/script.json`, `tools/film/MUSIC.md`, `tools/film/spring-on-the-horizon.mp3`,
-`tools/browser.mjs`, `.github/workflows/checks.yml`; planned: `docs/about/film.mp4`, `docs/about/film.jpg`,
-`docs/about/film-play.jpg`. Tests: `tools/test_film.py`._
+`tools/browser.mjs`, `.github/workflows/checks.yml`, `docs/about/film.mp4`, `docs/about/film.jpg`,
+`docs/about/film-play.jpg`. Tests: `tools/test_film.py`, `tools/test_user_pages.py`._
 
-Status: approved by the owner on 2026-12-31; R1, R9 and R10 are not implemented: the film itself, its place on the site
-and in the README. The command that makes it (R2 to R8) was implemented on 2026-12-31. Ticket: #386.
+Status: implemented on 2026-12-31, on the film that the owner approved that day. Ticket: #386.
 
 ## 1. Business need
 
@@ -60,17 +59,18 @@ film does, with the pages of HERMES themselves, and a person makes it again with
   fades out over the last 2.6 s. The repository keeps the file used, its address, its licence, the day it was read, and
   its checksum.
 - **R9.** The page "What HERMES does" of the site shows the film under its first paragraph: a picture until the person
-  presses play, the controls of the browser, and the text of the nine parts under it. Nothing plays by itself.
-- **R10.** The README shows that picture under its warning. It leads to the page of the site, since a README shows no
-  video that it holds.
+  presses play, then the controls of the browser. A link under it leads to the text of the nine parts, at the end of the
+  page. Nothing plays by itself.
+- **R10.** The README shows that picture at its top, under its title and above its warning. It leads to the page of the
+  site, since a README shows no video that it holds.
 
 ### Business rules and data
 
 - A bar lasts 2.069 s (116 beats a minute), and bar 0 starts at 1.464 s: the times of R2 are bars 0.5, 3, 9, 12, 16,
   21, 28 and 32, and the film ends at bar 35.5 (74.9 s). The answer of "What if" comes at bar 24 (51.1 s).
 - From its second part on, the music goes by phrases of 8 bars: "By when, really?" and "Links" each start one.
-- The second part of the music comes at its bar 8. To bring it at bar 12 of the film, bars 1 and 2 are played twice, then
-  bars 5 and 6: each half of the beginning repeats one bar, to the sample.
+- The second part of the music comes at its bar 8. To bring it at bar 12 of the film, bars 1 and 2 are played twice,
+  then bars 5 and 6: each half of the beginning repeats one bar, to the sample.
 - The picture of R9 and R10 is the image of the film at 12 s: a release with a chance of about 30 %, marked, under "It
   shows what nobody asked about, with the figures". The one of the README carries the sign of a player.
 - The film is made with the light theme, from pages 900 px wide, 1280 px for "Links", whose table needs it.
@@ -97,8 +97,8 @@ film does, with the pages of HERMES themselves, and a person makes it again with
 
 ### Success criteria
 
-- R1: the film of the repository has the length, the weight, the image size and the order of its parts that R1 says, read
-  in the file itself (`tools/test_film.py::FilmTest.test_film`, with the film).
+- R1: the film of the repository has the length, the image rate, the weight, the image size and the formats that R1
+  says, and its index comes before its images, read in the file itself (`tools/test_film.py::FilmTest.test_film`).
 - R1, R3, R4: the script asks for 75 s at most, for sentences of 62 px, for no mark on a page enlarged less than 1.9
   times, and for an end that can be read (`tools/test_film.py::FilmTest.test_length_and_sizes`); `film.mjs --check`
   measures the time of the other parts, with the texts of the pages.
@@ -113,8 +113,8 @@ film does, with the pages of HERMES themselves, and a person makes it again with
 - R8: the music has the checksum that `MUSIC.md` writes, and its second part comes with the main question
   (`tools/test_film.py::FilmTest.test_music`); without this file, the command stops
   (`tools/test_film.py::CommandTest.test_makes_nothing_without_its_music`).
-- R9, R10: the page and the README show the picture and the film
-  (`tools/test_user_pages.py::UserPagesTest.test_film_is_shown`).
+- R9, R10: the page shows the film under its first paragraph, with every sentence of the script in text, and the README
+  shows its picture above its warning (`tools/test_user_pages.py::UserPagesTest.test_film_is_shown`).
 
 ### Out of scope / deferred
 
@@ -209,6 +209,8 @@ None: the film touches neither the store nor the profile.
   each time, for a site that builds without network and a film that somebody looked at. Rejected: a film made by CI at
   each release, which nobody would look at before it is published; a file of the GitHub release, which the site cannot
   show since it loads nothing from another origin (`docs-site.md`).
+- **At the top of the README** (owner, 2026-12-31), above the warning, where this spec first put it below: it is what a
+  visitor sees first.
 - **The whole music is kept, not only what the film plays**: its checksum is that of the file its author published,
   which shows where it comes from.
 
@@ -216,8 +218,8 @@ None: the film touches neither the store nor the profile.
 
 None.
 
-### Impacts on existing specs
+### Impacts on existing specs (applied)
 
-- `user-pages.md` R3: the README may show one picture, that of the film; R1: "What HERMES does" shows the film.
+- `user-pages.md` R3: the README shows one picture, that of the film; R1: "What HERMES does" shows the film.
 - SKOHscripts/wip, spec of the documentation site, its R26: a page shows the images and the videos that it names
-  (SKOHscripts/wip#87, pull request SKOHscripts/wip#88). Then a release of wip, and the pin of HERMES.
+  (SKOHscripts/wip#87). The pin of HERMES holds it.
