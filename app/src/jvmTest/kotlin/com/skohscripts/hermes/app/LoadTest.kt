@@ -336,6 +336,8 @@ class LoadTest {
                     suspend fun page(address: String) = client.get("http://127.0.0.1:${running.port}$address").bodyAsText()
                     withTimeout(60.seconds) {
                         while (running.store.historyReadAt(server.apiUrl, DemoData.PROJECT) == null || "Time until a work item leaves its state: " !in visible(page(TRAINING_PAGE))) delay(100)
+                        // Drawn just before the past was read, the signs say so until they are drawn again, up to 10 s later (insights R6): one start would differ from another.
+                        while ("Not checked yet: " in page("/insights")) delay(100)
                     }
                     val own = setOf(LOAD_PAGE, "/settings", ADD_TRACKER, "/restart", "/login", "/unlock", "/protect")
                     // A PDF and a workbook hold the hour of their making.
