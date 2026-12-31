@@ -68,16 +68,17 @@ class CityLibraryTest {
     /** demo R4: on any start day the same project, in working days: nothing after the start, nothing on a weekend. */
     @Test
     fun countsFromTheDayItStarts() {
-        fun WorkItem.days(of: CityLibrary): List<Any?> {
+        fun days(of: CityLibrary): List<List<List<Any?>>> {
             // How many working days back: the same number for each start.
             val back = (-90..560).associateBy { "${of.day(it)}" }
             fun ago(day: String?) = day?.let { back.getValue(it.take(10)) }
-            return listOf(number, title, state, labels, milestone, assignees, ago(createdAt), ago(updatedAt), ago(closedAt), ago(dueDate), ago(milestoneDueDate))
+            fun WorkItem.told() = listOf(number, title, state, labels, milestone, assignees, ago(createdAt), ago(updatedAt), ago(closedAt), ago(dueDate), ago(milestoneDueDate))
+            return of.sides().map { side -> side.items.map { it.told() } }
         }
-        val first = thursday.sides().map { side -> side.items.map { it.days(thursday) } }
+        val first = days(thursday)
         for (start in starts) {
             val library = CityLibrary(start)
-            assertEquals(first, library.sides().map { side -> side.items.map { it.days(library) } }, "$start")
+            assertEquals(first, days(library), "$start")
             for (side in library.sides()) {
                 val past = side.items.flatMap { listOfNotNull(it.createdAt, it.updatedAt, it.closedAt) } + side.histories.values.flatMap { it.first + it.second }.map { it.createdAt }
                 for (at in past) {
