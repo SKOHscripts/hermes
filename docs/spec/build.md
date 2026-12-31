@@ -83,8 +83,8 @@ first exercises it is in [`skeleton.md`](skeleton.md).
 - **R8.** On every pull request and every push to `main`, the "HERMES checks" workflow proves, in two jobs that run in
   parallel with the `tools` job:
   - `jvm`: every check of R1 except the linuxX64 tests, R3 included; then the application image of R6, whose
-    `profiles/` is the repository's and which, started with `--demo`, answers `GET /work-items` with the demo work
-    items (`skeleton.md`) within 60 s, its launcher having printed no "pure virtual method called" (§ Decisions), and
+    `profiles/` is the repository's and which, started with `--demo`, answers `GET /work-items` with the work
+    items of City Library (`demo.md`) within 60 s, the job printing how long it took, its launcher having printed no "pure virtual method called" (§ Decisions), and
     opens its window on a virtual screen, with a page shown and the window class of `desktop.md` R1;
     then, started again, none of its pages scrolls sideways in the browser of the runner (`application-theme.md`
     R17);
@@ -363,7 +363,7 @@ first exercises it is in [`skeleton.md`](skeleton.md).
     `gradle/actions/setup-gradle` (it validates the wrapper and caches the Gradle home, written on `main` only), then
     `./gradlew --no-daemon check -x linuxX64Test`, `./gradlew --no-daemon :app:packageAppImage`, the packaged start
     (`app/build/jpackage/hermes/bin/hermes --demo --port 8000` in the background, on the virtual screen of `Xvfb`,
-    `curl` on `http://127.0.0.1:8000/work-items` every second for up to 60 s until the page holds "12 work items" and
+    `curl` on `http://127.0.0.1:8000/work-items` every second for up to 60 s until the page holds "440 work items" and
     the output "The window is open.", then `xprop` reads the class of the window and the process is stopped), then the browser check of the pages (`application-theme.md` R17): `npm ci --prefix tools`,
     the packaged application started again on the demo, `node tools/layout_check.mjs http://127.0.0.1:8000`, the
     process stopped, and the status of the check for the step. The `hashFiles('settings.gradle.kts')` guards are

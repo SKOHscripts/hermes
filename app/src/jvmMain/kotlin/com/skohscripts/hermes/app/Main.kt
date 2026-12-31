@@ -1,9 +1,6 @@
 package com.skohscripts.hermes.app
 
-import com.skohscripts.hermes.conformance.DemoData
 import com.skohscripts.hermes.conformance.FakeGitLab
-import com.skohscripts.hermes.conformance.FakeGitLabServer
-import com.skohscripts.hermes.conformance.FakeRedmineServer
 import com.skohscripts.hermes.core.DescriptionWrites
 import com.skohscripts.hermes.core.HermesBuild
 import com.skohscripts.hermes.core.RequestTracker
@@ -18,10 +15,7 @@ import com.skohscripts.hermes.core.profile.Profile
 import com.skohscripts.hermes.core.profile.ProfileException
 import com.skohscripts.hermes.core.product.linked
 import com.skohscripts.hermes.core.product.parseProduct
-import com.skohscripts.hermes.core.product.productOf
 import com.skohscripts.hermes.core.profile.DeliveryTrackerSettings
-import com.skohscripts.hermes.core.profile.MarkerSettings
-import com.skohscripts.hermes.core.profile.SteeringSectionSettings
 import com.skohscripts.hermes.core.profile.parseProfile
 import com.skohscripts.hermes.core.writes
 import com.skohscripts.hermes.providers.redmine.RedmineProject
@@ -102,15 +96,15 @@ sealed interface Launch {
         val port: Int,
         /** The stores, open until [stop]; none while an encrypted installation is locked (encryption R1). */
         private val stores: () -> Stores?,
-        val demo: FakeGitLab?,
-        private val demoServer: FakeGitLabServer?,
-        private val demoRequests: FakeRedmineServer?,
-        private val demoFolder: Path?,
+        private val invented: Demo?,
         /** Completed by "Quit" (desktop R4), and by a restart (R13). */
         internal val ending: CompletableDeferred<Ending> = CompletableDeferred(),
         /** Frees the lock of the instance (desktop R3), and closes the connections to the trackers. */
         private val release: () -> Unit = {},
     ) : Launch {
+        /** The synthetic tracker of a demo, none otherwise. */
+        val demo: FakeGitLab? get() = invented?.project?.gitLab
+
         /** Whether the stores wait for the passphrase, or for the choice of an installation that has none (encryption R1, R9). */
         val locked: Boolean get() = stores() == null
 
@@ -124,10 +118,8 @@ sealed interface Launch {
             val open = stores()
             // First, so that its reading in the background ends before what it reads from closes.
             open?.record?.close()
-            demoServer?.stop()
-            demoRequests?.stop()
             open?.store?.close()
-            demoFolder?.toFile()?.deleteRecursively()
+            invented?.stop()
             release()
         }
     }
@@ -181,7 +173,7 @@ internal suspend fun hermes(
     while (true) {
         val errors = mutableListOf<String>()
         val launch = try {
-            launch(args, env, keyring, out, { errors += it.also(err) }, machine, former, readToken)
+            launch(args, env, keyring, out, { errors += it.also(err) }, machine, former, readToken = readToken)
         } catch (e: Exception) {
             // A failure that was not foreseen leaves its trace (desktop R6).
             startFailure(traced(args, env), e.stackTraceToString().lines(), window && unread, machine, err)
@@ -210,9 +202,9 @@ private fun traced(args: List<String>, env: Map<String, String>): Map<String, St
 
 /**
  * The command line of `hermes` (skeleton R9, R10, R14, R26; build R5); [readToken] reads the line of `hermes token set`. A restart
- * gives the [former] port, whose pages are open (desktop R13).
+ * gives the [former] port, whose pages are open (desktop R13). `--demo` shows the project that [invented] gives (demo R1).
  */
-suspend fun launch(
+internal suspend fun launch(
     args: List<String>,
     env: Map<String, String>,
     keyring: Keyring,
@@ -220,6 +212,7 @@ suspend fun launch(
     err: (String) -> Unit,
     machine: Machine = Machine(),
     former: Int? = null,
+    invented: suspend () -> Invented = { cityLibrary() },
     readToken: () -> String?,
 ): Launch {
     // Asked anywhere on the line, as whoever hesitates over a command adds it at the end (skeleton R26).
@@ -260,12 +253,12 @@ suspend fun launch(
             "--request-tracker" -> requestKey = true
         }
     }
-    if (demo && profilePath != null) return usageError(err, "--demo reads the example profile: leave out --profile")
+    if (demo && profilePath != null) return usageError(err, "--demo has a profile of its own: leave out --profile")
     if (tracker != null && requestKey) return usageError(err, "--tracker names a delivery tracker: leave out --request-tracker")
 
     val window = withWindow(args, env)
     val desktop = Desktop(window, env, machine)
-    if (demo) return startDemo(port, out, err, network, desktop, dryRun)
+    if (demo) return startDemo(invented, port, out, err, network, desktop, dryRun)
     val path = profilePath ?: defaultProfilePath(env)
     if (tokenSet || checkKeyring) {
         // The secrets of a product that a start refuses can be given beforehand.
@@ -333,7 +326,7 @@ suspend fun launch(
     // The roles of the data folder, or else those handed with the image (desktop R7).
     val roles = listOfNotNull(folder.resolve("roles.json"), machine.appPath?.parent?.parent?.resolve("roles.json")).let { all -> all.firstOrNull(Files::exists) ?: all.first() }
     return serve(
-        product, tokens, keyOfRequests, chosen, stores, null, null, null, null, out, err, roles, Path.of(path).toAbsolutePath(), folder, env, keyring, network, desktop, lock,
+        product, tokens, keyOfRequests, chosen, stores, demo = null, out, err, roles, Path.of(path).toAbsolutePath(), folder, env, keyring, network, desktop, lock,
         outbound, dryRun, standing, former,
     )
 }
@@ -413,32 +406,13 @@ private fun isFree(port: Int): Boolean = try {
     false
 }
 
-private suspend fun startDemo(port: Int?, out: (String) -> Unit, err: (String) -> Unit, network: Boolean, desktop: Desktop, dryRun: Boolean): Launch {
+private suspend fun startDemo(invented: suspend () -> Invented, port: Int?, out: (String) -> Unit, err: (String) -> Unit, network: Boolean, desktop: Desktop, dryRun: Boolean): Launch {
     val chosen = choosePort(port, err) ?: return Launch.Exit(2)
-    val fake = DemoData.fake()
-    val demoServer = FakeGitLabServer.start(fake)
-    val example = parseProfile(exampleProfile())
-    val demoRequests = FakeRedmineServer.start(DemoData.fakeRequests())
-    val profile = example.copy(
-        deliveryTracker = example.deliveryTracker.copy(apiUrl = demoServer.apiUrl),
-        // The example profile leaves the section of the requests off, as its readers copy it (links R28); the demo shows it.
-        requestTracker = example.requestTracker?.copy(
-            apiUrl = demoRequests.apiUrl,
-            steeringSection = SteeringSectionSettings(MarkerSettings("<!-- STEERING-REQUEST:START -->", "<!-- STEERING-REQUEST:END -->"), listOf("Resolved", "Rejected", "Closed")),
-        ),
-    )
-    out("Demo tracker at ${demoServer.apiUrl}, project ${DemoData.PROJECT}, token ${DemoData.TOKEN}.")
-    out("Demo request tracker at ${demoRequests.apiUrl}, requests ${DemoData.requests.first().first.id} to ${DemoData.requests.last().first.id}, key ${DemoData.REQUEST_KEY}.")
-    // Everything a demo writes is in one folder of its own, deleted when it stops: its data is not the person's (desktop R19).
-    val folder = withContext(Dispatchers.IO) { Files.createTempDirectory("hermes-demo") }
-    // Ctrl+C ends the process without a stop.
-    Runtime.getRuntime().addShutdownHook(Thread { folder.toFile().deleteRecursively() })
-    val store = LocalStore.open(folder.resolve(StoreFiles.CACHE))
-    LinkStore(store, profile.deliveryTracker).change { DemoData.links }
-    // A demo has no door: its data is synthetic, and its store is deleted when it stops (encryption R14).
+    val (demo, stores) = withContext(Dispatchers.IO) { Demo.start(invented, err) } ?: return Launch.Exit(2)
+    demo.project.says.forEach(out)
     return serve(
-        productOf(profile), listOf(LiveSecret(DemoData.TOKEN)), LiveSecret(DemoData.REQUEST_KEY), chosen, Stores(store, null, emptyList()), fake, demoServer, demoRequests, folder, out, err, network = network,
-        desktop = Desktop(desktop.window, desktop.env + ("XDG_DATA_HOME" to "$folder"), desktop.machine),
+        demo.project.product, demo.project.tokens.map(::LiveSecret), LiveSecret(demo.project.requestKey), chosen, stores, demo, out, err, network = network,
+        desktop = Desktop(desktop.window, desktop.env + Demo.variables(demo.folder), desktop.machine),
         forceDryRun = dryRun,
     )
 }
@@ -471,10 +445,8 @@ private suspend fun serve(
     port: Int,
     /** The stores that the start opened; `null` for an installation that waits at its door (encryption R1, R9). */
     stores: Stores?,
-    demo: FakeGitLab?,
-    demoServer: FakeGitLabServer?,
-    demoRequests: FakeRedmineServer?,
-    demoFolder: Path?,
+    /** The invented project of a demo (demo R1), `null` for that of the person. */
+    demo: Demo?,
     out: (String) -> Unit,
     err: (String) -> Unit,
     /** The roles file of the data folder (roles-permissions R16); a demo has none. */
@@ -489,7 +461,7 @@ private suspend fun serve(
     desktop: Desktop = Desktop(false, emptyMap(), Machine()),
     lock: InstanceLock? = null,
     /** The way to the trackers (providers R30); the demo reaches its own directly. */
-    outbound: Outbound = Outbound.DIRECT,
+    outbound: Outbound = Outbound.direct(),
     /** Whether the command line keeps the dry run on (dry-run R3). */
     forceDryRun: Boolean = false,
     /** How the installation stands at its door (encryption R1, R9, R15); a demo has none (R14). */
@@ -568,7 +540,7 @@ private suspend fun serve(
         // The project of a demo is read once, before it listens (storage R15).
         val auto = if (demo != null) null else AutoRefresh(ready.trackers, store, err, listOf(refreshing, linkSync.syncing), token = { secrets[ready.trackers.indexOf(it)].value })
         restart.auto = auto
-        // A demo keeps nothing, not even a refusal; a start without window has no desktop to change.
+        // A demo is not the HERMES to put in the menu; a start without window has no desktop to change.
         val menu = if (desktop.window && demo == null) menuEntry(desktop.machine.appPath, desktop.env)?.let { MenuOffer(it, store) } else null
         // How the installation stands for the guide (feature-guide R3, R8): the menu is the one of this machine, and the project may be read at any time.
         val here: suspend (ApplicationCall) -> Here = { call ->
@@ -639,6 +611,8 @@ private suspend fun serve(
         themesPages(ready.trackers, store, notice, err, product.without(Part.BACKLOG), insights)
         releaseNotesPages(ready.trackers, store, notice, err, product.without(Part.RELEASES))
         auto?.let { autoRefresh(it, history) }
+        // A demo reads the history of its project too, once (demo R9).
+        if (demo != null) history.start()
     }
 
     val runningLine = "HERMES ${HermesBuild.VERSION} is running at http://$HOST:$port/work-items (profile ${profile.name}). Press Ctrl+C to stop."
@@ -658,11 +632,8 @@ private suspend fun serve(
     val first = stores?.let(::ready)
     if (demo != null && first != null) {
         // The demo shows its project at the first page (storage R15); a real one is read once the pages answer (R28).
-        try {
-            refreshCache(first.trackers.single().tracker, first.stores.store, profile.deliveryTracker, profile.tracking(), first.stores.record)
-        } catch (e: TrackerException) {
-            err("refresh: ${e.message}")
-        }
+        for (one in refreshProduct(first.trackers, first.stores.store)) one.error?.let { err("refresh: ${it.message}") }
+        demo.project.recall(first.trackers, first.stores.store)
     }
     val server = embeddedServer(CIO, port = port, host = if (network) "0.0.0.0" else HOST) {
         application = this
@@ -697,7 +668,7 @@ private suspend fun serve(
     first?.let { saidOnceOpen(it) }
     outbound.lines(product.addresses()).forEach(out)
     if (network) out("Network mode: other machines reach HERMES at http://${machineName() ?: "<address of this machine>"}:$port.")
-    val running = Launch.Running(server, port, opened::get, demo, demoServer, demoRequests, demoFolder, ending) {
+    val running = Launch.Running(server, port, opened::get, demo, ending) {
         outbound.close()
         lock?.release()
     }

@@ -1161,8 +1161,9 @@ a day, as `GET /product/releases/<id>` does. What the page does not offer is lef
   beside each work item, where it was measured (`machine-learning.md` R71); that a wait which grows says more than that was not.
 - **"To do" says where the team works** (2026-12-30, #461, R15), and neither the provider, the role nor the access of a tracker: a team may work in a
   Redmine, and follow a GitLab that it could write to. Before 1.5.0, every kind was looked for in a tracker that is not in "To do".
-- **The demo holds an insight** (2026-12-27, #273): its work item 8 holds three others. A page that says "Nothing to
-  point out" shows nobody what it is for.
+- **The demo holds insights** (2026-12-27, #273): a page that says "Nothing to
+  point out" shows nobody what it is for. It held one, a work item that holds three others, and holds nine since 2026-12-31, of seven kinds
+  (`demo.md` R6).
 
 ### Open questions
 

@@ -158,7 +158,7 @@ class DryRunTest {
             // The synchronisation has linked others already.
             Form("/work-items/similar", true, "item" to "7", "item" to "12", "answer" to "link"),
             Form("/categorisation/{number}", true, "label" to "priority::3", sentTo = "/categorisation/12"),
-            // A demo learns nothing, so it suggests nothing to apply; SuggestionsPageTest has what is held back.
+            // The small project teaches nothing, so HERMES suggests nothing to apply; SuggestionsPageTest has what is held back.
             Form("/categorisation/suggestions", false, "suggestion" to "12 priority::3", "answer" to "applied"),
             Form("/milestones", true, "title" to "0.3"), Form("/milestones/{id}", true, "title" to "0.1", "dueDate" to "2027-01-31", sentTo = "/milestones/1"),
             Form("/themes", true, "name" to "fresh"), Form("/themes/rename", true, "theme" to "robot", "name" to "robots"), Form("/themes/delete", true, "theme" to "packaging", "confirm" to "yes"),
@@ -176,7 +176,7 @@ class DryRunTest {
             Form("/release-notes/{name}/{id}/delete", false, sentTo = "/release-notes/demo/1/delete"),
             Form("/links/{request}/delete", false, "confirm" to "on", sentTo = "/links/4021/delete"),
             Form("/settings/add-tracker", false), Form("/settings/trackers/{name}", false), Form("/settings/trackers/{name}/take-out", false), Form("/settings/profile", false), Form("/settings/labels", false), Form("/settings/secrets", false), Form("/roles/share", false), Form("/roles", false), Form("/roles/delete", false),
-            // A demo has no base to forget, to save or to restore, and the base is never the tracker.
+            // A demo refuses to forget, to save or to restore its base, and the base is never the tracker.
             Form("/learning/forget", false, "confirm" to "on"),
             Form("/learning/save", false), Form("/learning/restore", false, "copy" to "2026-03-17"), Form("/learning/restore/file", false),
             Form("/learning/restore/open", false, "passphrase" to "the passphrase of a file"), Form("/learning/restore/confirm", false, "confirm" to "on"),
@@ -188,7 +188,7 @@ class DryRunTest {
             Form("/features/tour", false, "step" to "over"), Form("/features/tips", false, "tips" to "off"),
         )
         for (options in listOf(listOf("--demo"), listOf("--demo", "--dry-run"))) {
-            val running = assertIs<Launch.Running>(launch(options, emptyMap(), MemoryKeyring(), {}, err::add) { null })
+            val running = assertIs<Launch.Running>(launch(options, emptyMap(), MemoryKeyring(), {}, err::add, invented = ::smallProject) { null })
             try {
                 val served = running.server.application.plugin(RoutingRoot).getAllRoutes().mapNotNull { Regex("(.*?)/?\\(method:POST\\)").matchEntire("$it")?.groupValues?.get(1) }.toSet()
                 assertEquals(served.sorted(), forms.map { it.address }.distinct().sorted())
@@ -215,7 +215,7 @@ class DryRunTest {
     /** dry-run R1: what stays on the machine is kept while the mode is on: a link, a draft of release notes, the refreshed cache. */
     @Test
     fun keepsWhatStaysOnTheMachine() = runTest {
-        val running = assertIs<Launch.Running>(launch(listOf("--demo", "--dry-run"), emptyMap(), MemoryKeyring(), {}, err::add) { null })
+        val running = assertIs<Launch.Running>(launch(listOf("--demo", "--dry-run"), emptyMap(), MemoryKeyring(), {}, err::add, invented = ::smallProject) { null })
         try {
             HttpClient().config { followRedirects = false }.use { client ->
                 val address = "http://127.0.0.1:${running.port}"
@@ -250,7 +250,7 @@ class DryRunTest {
         assertFalse(demo.on)
         demo.turn(true)
         assertTrue(demo.on)
-        val running = assertIs<Launch.Running>(launch(listOf("--demo"), emptyMap(), MemoryKeyring(), {}, err::add) { null })
+        val running = assertIs<Launch.Running>(launch(listOf("--demo"), emptyMap(), MemoryKeyring(), {}, err::add, invented = ::smallProject) { null })
         try {
             HttpClient().use { assertFalse(BANNER in it.get("http://127.0.0.1:${running.port}/sync").bodyAsText()) }
         } finally {
@@ -562,7 +562,7 @@ class DryRunTest {
      */
     @Test
     fun everyPageSaysTheDryRun() = runTest {
-        val running = assertIs<Launch.Running>(launch(listOf("--demo"), emptyMap(), MemoryKeyring(), {}, err::add) { null })
+        val running = assertIs<Launch.Running>(launch(listOf("--demo"), emptyMap(), MemoryKeyring(), {}, err::add, invented = ::smallProject) { null })
         try {
             HttpClient().config { followRedirects = false }.use { client ->
                 val address = "http://127.0.0.1:${running.port}"

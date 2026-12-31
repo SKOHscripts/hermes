@@ -231,7 +231,7 @@ private fun <T> asked(address: String, answer: (HttpMethod, String) -> T): T = a
 
 private val THEMES = setOf(Need.THEMES)
 private val REQUESTS = setOf(Need.REQUESTS)
-private val BASE = setOf(Need.NOT_A_DEMO, Need.RECORD)
+private val BASE = setOf(Need.RECORD)
 private val WRITES = setOf(Need.WRITES)
 
 /** What the [key] of the profile turns on: its place is the field of the key. */
@@ -340,7 +340,7 @@ internal val FEATURES: List<Feature> = listOf(
 
     Feature("record", "/learning", needs = BASE),
     Feature(
-        "save-base", "/learning", "save-base", BASE, "POST /learning/save",
+        "save-base", "/learning", "save-base", BASE + Need.NOT_A_DEMO, "POST /learning/save",
         listOf("GET /learning/restore", "POST /learning/restore").plus(listOf("file", "open", "confirm", "give-up").map { "POST /learning/restore/$it" }).toSet(),
     ),
     Feature("learning", "/learning", "switch", BASE, "POST $LEARNING_SWITCH", since = "1.4.0"),

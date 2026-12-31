@@ -252,7 +252,7 @@ class HomePageTest {
         assertEquals(listOf("Synchronise everything"), small[0]["Synchronise"])
 
         assertEquals(listOf("Not in a demo"), demo[0]["Settings"])
-        assertEquals(listOf("Not in a demo"), demo[0]["Learning"])
+        assertEquals(listOf("See what is kept of the history", "Learn from your past releases", "Choose what the dates learn from", "See what your texts taught HERMES"), demo[0]["Learning"]?.take(4))
     }
 
     /** settings R9: the home page asks no more for a token that waits for a restart, but says that it waits; it says nothing once the token serves. */

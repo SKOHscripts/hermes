@@ -325,7 +325,7 @@ and a person applies.
   it. A day after the end of the release is not settled. What a page said of the time that remains (R20) is settled on the
   second day it gave, or 180 days later when it gave none, whether the work item has moved or not: settled as soon as one moves,
   the predictions would count the fast ones first and look better than they are. A value that a page suggested (R29) is recorded once
-  for each work item, and settled as R47 says. A shared page and a demo record nothing.
+  for each work item, and settled as R47 says. A shared page records nothing.
 - **R45.** When a learned duration or date is shown, it says its usual **relative error**: the median, over the
   replay of R11, which each release joins once it is delivered, of the gap between the
   P50 and what happened, divided by the real duration (1 working day at least), as a whole percentage, with its
@@ -865,7 +865,7 @@ model), then what the last training read (R69) and where it is kept, and, from t
 suggestions for 100 with it ("Learned") and by the words alone. Before a first measure, it says what it waits for: the first training, workflow states, the history of the
 tracker, or, on a tracker without history, a first work item seen to leave a state. Under it, the day, what started the training and the
 seed; and why the last one failed, when it did. The answer to the button waits 3 seconds for the measure, which has most often ended by
-then; the page says of a longer one that it is running, with a link that shows it again. In a demo, with the record
+then; the page says of a longer one that it is running, with a link that shows it again. With the record
 off, with a base that is not open or for a project that the profile excludes, it says why nothing is learned, as
 "Learning" does.
 
@@ -1142,7 +1142,7 @@ What R33 gives. Implemented (#223), in `Load.kt` of `core/learning/`.
 #### Similar work, and the same title
 
 What R30 and R31 give. Implemented (#222), in `SimilarWork.kt` of `core/product/`. It compares texts and learns nothing: it is there with learning on
-or off, with or without a record, and in a demo.
+or off, with or without a record.
 
 - **The text** of a work item is its title, without a start such as "[Bug]" or "feat:", then the lines of its description that at most
   5 work items of its tracker bear: the others are those of a form. What HERMES wrote itself is left out (R32). The comments are not read.
@@ -1422,8 +1422,10 @@ its own. It is the third page of the heading "Set up" (`application-theme.md` R4
   recorded, that the next one starts the base. With the record off: that nothing is recorded, the key to set and
   that HERMES must be restarted, then the size of the base recorded before, when there is one. With the record on
   and no base open (a newer base, R41): "The base is not open during this run, and nothing is recorded." In each
-  case, the lines HERMES wrote about the base when it started follow, as they were written. A demo says "The demo
-  records nothing: its project is synthetic.", and the page shows nothing else.
+  case, the lines HERMES wrote about the base when it started follow, as they were written. A demo says first "The project
+  of the demo is invented: its history goes in a folder that is deleted when the demo stops.", and offers neither to save
+  the base, nor to restore one, nor to forget (`demo.md` R9). Learning turned on or off, and the past chosen for the dates
+  (R68), hold until the demo stops.
 - **The base**, when the record holds one: the projects, the work items and the closed ones among them, the events, the
   comments, the mentions, the forecasts of releases, the work items whose history waits (R57), the oldest day and the
   size of the file, as figures (`application-theme.md` R11) on two rows, what the base holds, then what it waits for and
@@ -1470,7 +1472,7 @@ its own. It is the third page of the heading "Set up" (`application-theme.md` R4
   starts the base again, from that day, and the page says which key stops it. When the record holds no base (the record
   off, or a base that did not open), the file of the base is deleted with its copies instead. The cache, the profile,
   the roles and a base set aside are not touched. A form that another site sends is refused (403), and a demo has
-  nothing to forget (404).
+  no such form (404).
 - **A project that leaves the base** (R8) leaves its file too: the file is written again at the end of the refresh
   that took it out.
 
@@ -1593,7 +1595,8 @@ nothing is not accepted.
   be written), or that fails during a refresh: HERMES says why on its error output ("learning base <file>:
   <message>", then "The history of the work items is not recorded during this run.", or "learning base:
   <message>" for one refresh), leaves the file as it is, refreshes the cache and answers every page (R41).
-- **A demo**: its trackers are synthetic; no base is opened and nothing is recorded.
+- **A demo**: its base is in its temporary folder, already holds what it remembers of former days, makes no automatic
+  copy, and is deleted when it stops (`demo.md` R8, R9).
 - **A base that cannot be read while HERMES runs** (its file replaced or damaged under it): the learning page says
   "The base could not be read: <message>" in place of its figures and offers nothing to forget; the next start sets
   the base aside (R43). **Forgetting that fails** (a file that cannot be written): "Nothing was forgotten:
@@ -1662,7 +1665,7 @@ nothing is not accepted.
 - **A project both excluded and unselected**: excluded wins, it is not in the base (R8).
 - **A new tracker whose workflow states have no counterpart in the profile**: its work items give their creation and
   their closing (R9); its releases count all the same.
-- **The load on, learning off or nothing recorded, as in a demo**: the page "Load" says so in place of its table, and where to turn it
+- **The load on, learning off or nothing recorded**: the page "Load" says so in place of its table, and where to turn it
   on. A profile with `load` and without `enabled` is not refused: learning turned off in one click (R1) would give one.
 - **A person above capacity whose work items without a figure are many**: the mark stays right, as those would only add to the sum.
 - **No open work item**: "No open work item." in place of the table.
@@ -2089,7 +2092,7 @@ planned.
 - `Record.kt` of `app`: `trainStays` reads the work items with those closed without being done
   (`LearningStore.flow(tracker, project, refused)`), and trains both uses, "ML1" and "ML1 closing" in the base, by the `train` of the
   additions. `Record.remaining` holds the last of each, a `LearnedStays`, in memory until the base is forgotten or restored.
-- `RemainingTimes.kt` of `app`: `learnedStays(of, viewer)` is what was learned, `null` with learning off, in a demo and on a
+- `RemainingTimes.kt` of `app`: `learnedStays(of, viewer)` is what was learned, `null` with learning off and on a
   shared page, which "Load" reads; `times(of, viewer, today)` is what a page may show of the work items, `null` too when the tracker
   gives no `dates`; `Times.of(item)` gives the two sentences of the form, `Times.leaving(item)` that of a list, each an `ItemTime`;
   `Times.word(item)` gives the word of R71, an `ItemWord` whose `NotBeforeTrial` says whether a page shows it, and `Times.closesSoon(item)` the
@@ -2220,7 +2223,8 @@ planned.
   `backfillHistory` takes the record the same way and hands it the events of each work item it reads. `launch` of
   `Main.kt` opens the record after the store, `reach` gives each tracker its own, which the pages that refresh take
   (`refreshRoute`, `milestonesPage`, `syncPage`, `themesPages`), `serve` prints the line of R38, and
-  `Launch.Running.stop` closes it first, so that a reading ends before what it reads from closes. A demo is served without record.
+  `Launch.Running.stop` closes it first, so that a reading ends before what it reads from closes. A demo has its record too, in its folder (`demo.md` R9).
+  `recordMissed` records many histories in one transaction (`LearningStore.together`).
 - `LearningPage.kt` of `app`: `learningPage(profile, record, dataFolder, start, notice)` serves `GET /learning` and
   `POST /learning/forget` (§ The learning page); `fileSize(bytes)` writes a size; `forgetFiles(directory)` deletes
   the file of a base that no record holds, with what SQLite left beside it, and its copies. The page reads
@@ -2952,7 +2956,9 @@ The first twenty rows exist; the others are planned.
   - *The record of the base fails alone*: `Record.refreshed` catches what the base throws; a refresh never fails,
     and never rolls the cache back, for the base (R41).
   - *The start says that HERMES records* (R38): a tool that begins to keep a history says so, and where, before any
-    page exists to show it. A demo, whose trackers are synthetic, records nothing.
+    page exists to show it.
+  - *A demo recorded nothing* until 2026-12-31 (#490), as its trackers are synthetic. It records and learns now, in a
+    folder deleted at its stop (`demo.md` § Decisions): nothing invented enters the history of a person.
   - *SQLDelight's SQLite dialect has no upsert*: the base inserts a new work item and updates a known one whose
     content changed, so the day it entered the base stays.
 

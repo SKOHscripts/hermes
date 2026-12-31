@@ -152,8 +152,9 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
   (`machine-learning.md` R41), and its automatic copies are in `backups/` of that directory (`machine-learning.md`
   R42).
 - **R15.** When the owner runs `hermes --demo` (`skeleton.md` R14), HERMES opens the store in a temporary folder of its own (`desktop.md` R19), which
-  it deletes when it stops, so a demo never reads or writes the user's data; it refreshes the cache of the demo
-  project once (R16) before it listens, and a refresh that fails there is printed on the standard error, prefixed
+  it deletes when it stops, so a demo never reads or writes the user's data; what the demo remembers of former days is
+  written there first (`demo.md` R8). It refreshes the cache of each tracker of the demo
+  once (R16) and gives it the history of its work items before it listens, and a refresh that fails there is printed on the standard error, prefixed
   with "refresh: ", without stopping the demo.
 - **R16.** When the application refreshes the cache of the profile's project, HERMES reads the work items and the
   milestones of the project from the delivery tracker, by reads only, so that nothing is written and nobody is notified
@@ -343,7 +344,7 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
     read nothing, unless the tracker asks for longer. What stopped it is said on the standard error, after "history: ",
     once as long as it is the same.
   - When HERMES stops, so does the reading, which keeps what it read; it goes on at the next start.
-  - HERMES reads no history by itself in a demo (R15).
+  - A demo starts with the history of its work items (R15, `demo.md` R8). HERMES reads once what it would lack.
 - **R32.** When the tracker says what is left of its limit of requests (`providers.md` R48), a reading of the history
   (R25) leaves the last of them to the other tools of the person and to HERMES itself. It looks before it asks for
   50 work items (R35), once whatever the number of requests that this takes, and before it asks for one alone; it uses
@@ -753,7 +754,7 @@ and a refresh run fills it. The "To do" page (#86) is the first to read the cach
     (`cutover-import.md`): the directory, created with `rwx------` where the default
     file system has the POSIX attribute view, then `LocalStore.open` on `hermes.db`; any failure is printed and gives
     `null`, on which `launch` exits with code 2.
-  - the demo (R15): `LocalStore.open` in its temporary folder, deleted by `Launch.Running.stop()` and, failing
+  - the demo (R15): `openStores` in its temporary folder (`Demo.start` of `Demo.kt`), deleted by `Launch.Running.stop()` and, failing
     that, when the JVM exits.
   - `refreshCache(tracker, store, settings, track, record)` (R16): `workItems()`, then `milestones()` when the tracker
     has the milestones capability, then `replaceProjectCache` on `Dispatchers.IO` under `settings.apiUrl` and
@@ -1154,7 +1155,8 @@ The version is SQLite's `PRAGMA user_version`.
   system, by the rule the profile path already follows (`skeleton.md` R10). The reference keeps its own database
   under another name, so the two never open the same file.
 - **The demo keeps nothing** (2026-12-19, #83): its store is a temporary file, so trying HERMES leaves the user's
-  data directory untouched, and the demo project never mixes with a real one.
+  data directory untouched, and the demo project never mixes with a real one. Since 2026-12-31 (#490), it holds a learning
+  base too, and starts with what HERMES would remember of former days (`demo.md` R8, R9), in the same folder.
 - **The refresh reads the whole project** (2026-12-19, #83), open and closed items, as the reference does: the
   forecasts need the closed ones. Rejected for now: reading only what changed since the last refresh, which needs the
   update of rows that the transition tracking brings. Since 2026-12-30 a tracker that gives pages is read so (R38).

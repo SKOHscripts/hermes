@@ -253,7 +253,7 @@ class FeaturesTest {
     /** What a page says when the installation does not have what it shows: its first feature has no other place than the page. */
     private val nothingToShow = mapOf(
         "/categorisation" to listOf(message("categorise.none")), "/themes" to listOf("names no theme labels"),
-        "/links" to listOf(message("links.noTracker")), "/learning" to listOf(message("learning.record.demo"), message("learning.record.off")),
+        "/links" to listOf(message("links.noTracker")), "/learning" to listOf(message("learning.record.off")),
     )
 
     /** What a page opens, whose folded panels are those of its features too. */
@@ -297,13 +297,18 @@ class FeaturesTest {
                 assertEquals(emptyList(), wrong, name)
                 val fields = Regex("href=\"/settings#([^\"]+)\"").findAll(table).map { it.groupValues[1] }.toSet()
                 assertEquals(emptySet(), fields.filterNot { " id=\"$it\"" in pages.getValue("/settings") }.toSet(), "$name: a link to a field that Settings does not have")
-                for ((root, html) in pages) {
-                    // The runs of "History" and the sections of "Settings" are folded too, and are no features, nor is the end of a table.
-                    if (root == "/history" || root == "/settings") continue
+                // Folded too: the end of a list, where a figure comes from, and what is there only once the project has some of it, whose feature leads to its page.
+                val others = listOf("-done\"", "-more\"", " id=\"origin", " id=\"new-release-note-") +
+                    listOf("figures", "insights-outcomes", "small-groups", "past-releases", "new-product-release").map { " id=\"$it\"" }
+                val unknown = pages.flatMap { (root, html) ->
+                    // The runs of "History" and the sections of "Settings" are folded too, and are no features.
+                    if (root == "/history" || root == "/settings") return@flatMap emptyList()
                     val panels = (listOf(html) + opened[root].orEmpty().map { page(it) }).flatMap { Regex("<details class=\"fold[^\"]*\"([^>]*)>").findAll(it) }.map { it.groupValues[1] }
-                    val known = FEATURES.filter { it.page == root }.map { " id=\"${it.element}\"" } + "-done\""
-                    assertEquals(emptyList(), panels.filterNot { attributes -> known.any { it in attributes } }, "$name $root: a folded panel is no feature")
+                    // A page of a product has one for each tracker.
+                    val known = FEATURES.filter { it.page == root }.flatMap { listOf(" id=\"${it.element}\"", " id=\"${it.element}-") } + others
+                    panels.filterNot { attributes -> known.any { it in attributes } }.map { root to it }
                 }
+                assertEquals(emptyList(), unknown, "$name: a folded panel is no feature")
             }
         } finally {
             gitLab.stop()

@@ -111,7 +111,7 @@ jobs:
           app/build/jpackage/hermes/bin/hermes --demo --port 8000 > "$RUNNER_TEMP/hermes.log" 2>&1 &
           pid=$!
           for _ in $(seq 1 60); do
-            if curl -sf http://127.0.0.1:8000/work-items | grep -q "12 work items"; then
+            if curl -sf http://127.0.0.1:8000/work-items | grep -q "440 work items"; then
               kill "$pid"
               if grep -q "pure virtual method called" "$RUNNER_TEMP/hermes.log"; then
                 cat "$RUNNER_TEMP/hermes.log"

@@ -39,12 +39,14 @@ const WIDTHS = [360, 683, 960, 1280, 1920];
 const HEIGHT = 900;
 // The pages whose tables fold their columns: their card must not scroll either.
 const FOLDING = ["/work-items", "/milestones", "/themes", "/categorisation", "/report"];
-// The form of a work item of the demo that another blocks: its card "Blocked by" has a box (docs/spec/backlog.md R13).
-const BLOCKED = "/work-items/9/edit";
+// The work items of the demo that others block: the form of the first one is measured, whose card "Blocked by" has a box (docs/spec/backlog.md R13).
+const BLOCKED = "/work-items?label=state%3A%3Ablocked";
+// "Work items" on one tracker, where no work item is blocked by a later release: these come first (R28).
+const LIST = "/work-items?tracker=mobile";
 // The windows of the first screen (R28): a laptop, and half of a wide screen.
 const WINDOWS = [[1280, 800], [960, 1000]];
-// The pages whose rows open their forms in a menu (R13).
-const ROW_MENUS = ["/milestones", "/themes", "/links"];
+// The pages whose rows open their forms in a menu (R13); that of the themes on one tracker, as a theme of several is changed in each.
+const ROW_MENUS = ["/milestones", "/themes?tracker=website", "/links"];
 // The widths of the guided tour, its steps on the demo, which has them all, and its card (feature-guide R12).
 const TOUR_WIDTHS = [360, 1280];
 const TOUR = ["/work-items", "/to-do", "/milestones", "/links", "/sync", "/report", "/features"];
@@ -260,11 +262,17 @@ let worst = 0;
 let checks = 0;
 try {
   const first = await browser.newPage({ viewport: { width: 1280, height: HEIGHT } });
-  const paths = [...await navigation(first), BLOCKED];
+  const paths = await navigation(first);
+  await first.goto(base + BLOCKED, { waitUntil: "load" });
+  const blocked = await first.evaluate(() => {
+    const link = document.querySelector('.table-card a[href*="/edit"]');
+    return link ? new URL(link.href).pathname : null;
+  });
+  if (blocked) paths.push(blocked);
   // The page of a release is under no menu: the first one that "Releases" names.
   await first.goto(`${base}/milestones`, { waitUntil: "load" });
   paths.push(await first.locator('a[href^="/milestones/"]').first().getAttribute("href"));
-  await first.goto(base + BLOCKED, { waitUntil: "load" });
+  if (blocked) await first.goto(base + blocked, { waitUntil: "load" });
   const boxes = await first.locator('input[name="blockedBy"]').count();
   await first.close();
   const lost = FOLDING.filter((path) => !paths.includes(path));
@@ -317,17 +325,17 @@ try {
       if (distance === null && !optional) failures.push(`first screen, ${path} at ${window}: ${what} is not on the page`);
       else if (distance > 0) failures.push(`first screen, ${path} at ${window}: ${what} is ${distance} px outside the window`);
     };
-    await page.goto(`${base}/work-items`, { waitUntil: "load" });
+    await page.goto(base + LIST, { waitUntil: "load" });
     await settled(page);
-    await seen("/work-items", "the first row of the list", () => page.evaluate(outside, ['form[action="/work-items/bulk"] tbody tr', ".stay"]));
+    await seen(LIST, "the first row of the list", () => page.evaluate(outside, ['form[action^="/work-items/"] tbody tr', ".stay"]));
     const edit = await page.evaluate(() => {
-      const link = document.querySelector('.table-card a[href$="/edit"]');
+      const link = document.querySelector('.table-card a[href*="/edit"]');
       return link ? new URL(link.href).pathname : null;
     });
     await page.goto(`${base}/to-do`, { waitUntil: "load" });
     await settled(page);
-    // The first bulleted list of the copied block holds the rules: it ends the explanation, above the first queue.
-    await seen("/to-do", "how the list is built", () => page.evaluate(outside, ["#plan-copy > ul", null]));
+    // The first bulleted list of the copied block holds the rules, under the title of the explanation.
+    await seen("/to-do", "how the list is built", () => page.evaluate(outside, ["#plan-copy > :has(+ ul)", null]));
     // The demo keeps its profile in no file: its "Settings" has no form to save, and no main button.
     for (const [path, optional] of [["/sync", false], ["/links", false], [edit, false], ["/settings", true]]) {
       if (path === null) {

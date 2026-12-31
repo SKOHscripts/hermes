@@ -779,8 +779,8 @@ catalogue.
   placed release, the page of a theme; "6 of 6 done" would otherwise lead to "No work item passes these filters".
   A row that counts what remains (the releases of the report, the rebalancing of the roadmap) keeps the open list. An address that HERMES writes says the state only when it is not the open items
   (`address`): `/work-items` and `/work-items?state=open` are one list, and the way back from an edit, the form of
-  the selection and the export say the shorter one. Pitfall: the count line still reads "12 work items" on the demo
-  ("8 of 12 work items"), which the start check of the packaged application waits for (`build.md`); that is why
+  the selection and the export say the shorter one. Pitfall: the count line reads "440 work items" on the demo
+  ("90 of 440 work items"), which the start check of the packaged application waits for (`build.md`); that is why
   its numbers are not set apart in the monospace, as the draft of R3 had it: the check reads the text of the page,
   and a number in its own element would cut the sentence it looks for.
 - **A dash is not a value** (2026-12-25, #245): the folded line of a row (`application-theme.md` R16) leaves out a
@@ -972,7 +972,7 @@ None.
 - `skeleton.md`: R11 keeps the redirect of `GET /` and the answer to unknown paths, and names this spec for the
   page; R12 moves here (R1); R13 is withdrawn; the page's tests move to `BacklogPageTest.kt`.
 - `work-queues.md`: R25 redirects to the page the refresh was asked from, and § Design names `RefreshRoute.kt`.
-- `build.md` and the workflows: unchanged, the page still holds "12 work items" for the demo.
+- `build.md` and the workflows: unchanged, the page still held "12 work items" for the demo of that day.
 - With #245: `application-theme.md` R9 to R11, R13 and R16 follow the new order, columns and menus, and its R28
   holds the first screen; `forecast.md` R16 says the cells of a release in the order of R15; `themes.md` R4 and R11
   take the same menu.

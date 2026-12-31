@@ -268,6 +268,9 @@ class LearningStore private constructor(private val driver: JdbcSqliteDriver, pr
         true
     }
 
+    /** Runs [work], several writes, in one transaction: each alone waits for the disk. */
+    fun together(work: () -> Unit) = database.transaction { work() }
+
     /** The work item no longer waits for its history, which the tracker no longer has: its events stay as they are. */
     fun skipHistory(tracker: String, project: String, number: Long, day: String) = database.transaction {
         database.learningQueries.markRead(day, tracker, project, number)

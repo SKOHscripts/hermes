@@ -1,18 +1,25 @@
 package com.skohscripts.hermes.app
 
+import com.skohscripts.hermes.conformance.DemoData
 import com.skohscripts.hermes.conformance.FakeGitHub
 import com.skohscripts.hermes.conformance.FakeGitLab
+import com.skohscripts.hermes.conformance.FakeGitLabServer
+import com.skohscripts.hermes.conformance.FakeRedmineServer
 import com.skohscripts.hermes.conformance.InMemoryRequestTracker
 import com.skohscripts.hermes.conformance.InMemoryTracker
 import com.skohscripts.hermes.core.Capability
 import com.skohscripts.hermes.core.DeliveryTracker
 import com.skohscripts.hermes.core.RequestTracker
+import com.skohscripts.hermes.core.product.productOf
+import com.skohscripts.hermes.core.profile.MarkerSettings
 import com.skohscripts.hermes.core.profile.Profile
+import com.skohscripts.hermes.core.profile.SteeringSectionSettings
 import com.skohscripts.hermes.core.profile.parseProfile
 import com.skohscripts.hermes.providers.gitlab.GitLabTracker
 import com.skohscripts.hermes.storage.LocalStore
 import com.skohscripts.hermes.storage.Protection
 import com.skohscripts.hermes.storage.ProtectionFile
+import com.skohscripts.hermes.storage.StoreFiles
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -214,3 +221,31 @@ val FOLDED = Regex("<div class=\"folded\">.*?</div>", RegexOption.DOT_MATCHES_AL
 fun rows(html: String): List<List<String>> = Regex("<tr>(.*?)</tr>", RegexOption.DOT_MATCHES_ALL).findAll(html.replace(FOLDED, "")).map { row ->
     Regex("<t[dh][^>]*>(.*?)</t[dh]>", RegexOption.DOT_MATCHES_ALL).findAll(row.groupValues[1]).map { visible(it.groupValues[1]) }.toList()
 }.toList()
+
+/** The small invented project of the tests and of WALL-E, with its fixed dates (demo R3), for the tests that start a demo for something else than what it shows. */
+internal suspend fun smallProject(): Invented {
+    val gitLab = DemoData.fake()
+    val tracker = FakeGitLabServer.start(gitLab)
+    val requests = FakeRedmineServer.start(DemoData.fakeRequests())
+    val example = parseProfile(File("../profiles/example.json").readText())
+    val profile = example.copy(
+        deliveryTracker = example.deliveryTracker.copy(apiUrl = tracker.apiUrl),
+        // The example profile leaves the section of the requests off, as its readers copy it (links R28).
+        requestTracker = example.requestTracker?.copy(
+            apiUrl = requests.apiUrl,
+            steeringSection = SteeringSectionSettings(MarkerSettings("<!-- STEERING-REQUEST:START -->", "<!-- STEERING-REQUEST:END -->"), listOf("Resolved", "Rejected", "Closed")),
+        ),
+    )
+    return Invented(
+        productOf(profile), listOf(DemoData.TOKEN), DemoData.REQUEST_KEY, gitLab,
+        listOf(
+            "Demo tracker at ${tracker.apiUrl}, project ${DemoData.PROJECT}, token ${DemoData.TOKEN}.",
+            "Demo request tracker at ${requests.apiUrl}, requests ${DemoData.requests.first().first.id} to ${DemoData.requests.last().first.id}, key ${DemoData.REQUEST_KEY}.",
+        ),
+        stop = {
+            tracker.stop()
+            requests.stop()
+        },
+        remember = { folder -> LocalStore.open(folder.resolve(StoreFiles.CACHE)).use { LinkStore(it, profile.deliveryTracker).change { DemoData.links } } },
+    )
+}

@@ -900,18 +900,20 @@ internal class Record private constructor(
      */
     suspend fun histories(read: List<ItemEvents>, project: String = delivery.project): List<ItemEvents> = buildList {
         writing {
-            for (item in read) {
-                val recorded = base.recordHistory(delivery.apiUrl, project, item.number, today()) { seenAt ->
-                    if (Instant.parse(seenAt) > item.askedAt) null else trackerHistory(item.number, item.milestoneEvents, item.labelEvents, states, blockedLabel, seenAt)
+            base.together {
+                for (item in read) {
+                    val recorded = base.recordHistory(delivery.apiUrl, project, item.number, today()) { seenAt ->
+                        if (Instant.parse(seenAt) > item.askedAt) null else trackerHistory(item.number, item.milestoneEvents, item.labelEvents, states, blockedLabel, seenAt)
+                    }
+                    if (!recorded) add(item)
                 }
-                if (!recorded) add(item)
             }
         }
     }
 
-    /** Records again what the base passed over during a reading that ends (R57), and says how many it still cannot take: what HERMES keeps serves later. */
+    /** Records at once these histories, that the base passed over during a reading that ends (R57) or that HERMES had already, and says how many it still cannot take: what HERMES keeps serves later. */
     suspend fun recordMissed(missed: List<ItemEvents>) {
-        val late = missed.count { record(it, delivery.project) != null }
+        val late = record(missed, delivery.project).size
         if (late > 0) err("learning base: the history read of $late work item(s) is kept until a refresh has recorded them")
     }
 
@@ -990,11 +992,15 @@ internal class Record private constructor(
 
     private fun readsOlderComments(tracker: DeliveryTracker) = readsComments && Capability.COMMENTS in tracker.capabilities && Capability.HIERARCHY in tracker.capabilities
 
-    private suspend fun record(history: ItemEvents, project: String): ItemEvents? {
-        val passed = histories(listOf(history), project)
+    private suspend fun record(history: ItemEvents, project: String): ItemEvents? = record(listOf(history), project).firstOrNull()
+
+    /** Records these histories with their comments, and answers those that the base passed over. */
+    private suspend fun record(read: List<ItemEvents>, project: String): List<ItemEvents> {
+        val passed = histories(read, project)
         val named = if (project == delivery.project) mentions else rules(project)
-        history.comments?.let { older -> writing { base.recordOlderComments(delivery.apiUrl, project, history.number, older, today(), named) } }
-        return passed.firstOrNull()
+        val commented = read.filter { it.comments != null }
+        if (commented.isNotEmpty()) writing { base.together { for (one in commented) base.recordOlderComments(delivery.apiUrl, project, one.number, one.comments!!, today(), named) } }
+        return passed
     }
 
     /**

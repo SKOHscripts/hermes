@@ -5,9 +5,10 @@ of it whatever the day, and the first start of a new HERMES, which opens on it. 
 `conformance/src/commonMain/kotlin/com/skohscripts/hermes/conformance/CityLibrary.kt`,
 `conformance/src/commonMain/kotlin/com/skohscripts/hermes/conformance/CityLibraryTexts.kt`,
 `app/src/jvmMain/kotlin/com/skohscripts/hermes/app/Demo.kt`, `profiles/city-library.json`. Tests:
-`CityLibraryTest.kt`, `CityLibraryPagesTest.kt`, `FirstProjectTest.kt`._
+`CityLibraryTest.kt`, `CityLibraryPagesTest.kt`; for lot 2, `FirstProjectTest.kt`, not written yet._
 
-Status: specified on 2026-12-31, not implemented. Tickets: #490 (lot 1), #491 (lot 2).
+Status: approved by the owner on 2026-12-31; lot 2 (R13 to R20, #491) is not implemented. Lot 1 (R1 to R12, #490)
+implemented on 2026-12-31.
 
 ## 1. Business need
 
@@ -15,11 +16,11 @@ Status: specified on 2026-12-31, not implemented. Tickets: #490 (lot 1), #491 (l
 
 Whoever discovers HERMES does so without a project to give it, and sees little of what it is for.
 
-- **The demo is too small and ages.** It holds 12 work items dated January and February 2026. On 2026-12-31, in 1.6.0,
-  its release page says that nothing was done in the last 26 weeks and gives no cautious date, its roadmap is empty,
-  its weekly report counts nothing created and nothing closed, and 5 of the 8 signs of "What HERMES checks" lack data.
-- **It shows one tracker, and records nothing.** So 9 features that need several trackers, and 8 that need what HERMES
-  records, are closed to it (`docs/about/features.md`).
+- **The demo was too small and aged.** Until 1.6.0 it held 12 work items dated January and February 2026. On 2026-12-31
+  its release page said that nothing was done in the last 26 weeks and gave no cautious date, its roadmap was empty,
+  its weekly report counted nothing created and nothing closed, and 5 of the 8 signs of "What HERMES checks" lacked data.
+- **It showed one tracker, and recorded nothing.** So 9 features that need several trackers, and 8 that need what HERMES
+  records, were closed to it.
 - **A new HERMES opens on nothing.** It asks how to protect data that does not exist yet, then says that there is no
   token. The invented project is one press away, in a second window, for whoever notices the button.
 
@@ -56,8 +57,8 @@ on which a new HERMES opens. It also feeds the promotional film (#386).
   or the work items to move, its chance to be done by its due date becomes 85 % or more.
 - **R8.** When the demo starts, HERMES already remembers former days, as if it had been used for 9 weeks: the
   forecasts of the last 4 weeks, two suggestions answered, one synchronisation, one draft of a release note (§ What
-  HERMES remembers). So "What moved", the drift of a release, "What came of it" and "Sync log" are filled on the first
-  page opened.
+  HERMES remembers). It knows the history of each work item too, as if it had read it on those days. So "What moved", the
+  drift of a release, "What came of it" and "Sync log" are filled on the first page opened, with their final figures.
 - **R9.** When a demo runs, HERMES records and learns, in the temporary folder that a demo deletes when it stops
   (`desktop.md` R19). The features of § What a demo now opens are available in it. Those that would read or write
   something of the person stay closed, with the reason that they give today, "Not in a demo" (`feature-guide.md` R3).
@@ -105,7 +106,7 @@ eight weeks for two years. Another team, that of the city, runs the **card servi
 card is valid.
 
 The team prepares **2.0, "One account for the whole family, and fees paid online"**, which was promised to the
-libraries for a day that is four to five weeks away. It believes that it is on time: most of the work is done, and
+libraries for a day that is six weeks away. It believes that it is on time: most of the work is done, and
 nobody is alarmed. HERMES shows what they do not see:
 
 1. at the pace of the past releases, 2.0 will probably be late;
@@ -139,11 +140,13 @@ The open work items, by what they are there for:
 - **The themes**: search, loans, reservations, accounts, notices, payments, accessibility, under the prefix of the
   profile. The types: feature, bug, chore. 47 open work items lack a priority or a type, so that "Categorise" has work
   and something to suggest.
-- **The people**: the team is Ana, Ben, Cleo, Dan and Eva; each has an invented family name. Ana has a second account
+- **The people**: the team is Ana Lopes, Ben Carter, Cleo Marsh, Dan Novak and Eva Strand. The work given to Dan goes
+  over his capacity. Ana has a second account
   in `cards`, which HERMES proposes to join (`product.md` R32). The stakeholders are Amy Lind, for the loans, Bo Chen,
-  for the readers, and Cy Moreau, for the small libraries.
-- **A delivered release** has 8 to 14 work items, closed at a regular pace over 8 weeks, and ended within 3 working
-  days of its due date. 1.3 to 1.9 are releases of the product, made in both trackers, and so is 2.0. 1.10 is left to
+  for the readers, and Cy Moreau, for the small libraries. The team of `cards` is Ida Winter, Tomas Berg and that second
+  account of Ana.
+- **A delivered release** has 8 to 14 work items in each tracker, lasted 38 to 42 working days, its last work items
+  taking longer to come, and ended between 1 working day before its due date and 2 after it. 1.3 to 1.9 are releases of the product, made in both trackers, and so is 2.0. 1.10 is left to
   join, in one press.
 - **The requests** have each state of a link: four not linked, four in progress, two to arbitrate, two decided, two to
   close, one reopened, three done. One of them holds a work item of 2.0.
@@ -158,8 +161,8 @@ The open work items, by what they are there for:
   "+20" is 20 after it.
 - Nothing happens on a Saturday or a Sunday, nor after day 0. When day 0 is a Saturday or a Sunday, the last working
   day before it is "-1".
-- The oldest work item is opened on day -518, about two years before. 2.0 started on day -31 and is due on day +22;
-  2.1 is due on day +65, and 3.0 of `cards` on day +45.
+- The oldest work item is opened on day -518, about two years before. 1.10 ended on day -32. 2.0 started on day -31 and
+  is due on day +31; the team filled 2.1 on day -20, which is due on day +83; 3.0 of `cards` is due on day +45.
 - City Library stays that of its start day while HERMES runs: past midnight, nothing new happens in it.
 
 #### What HERMES sees in it
@@ -167,26 +170,27 @@ The open work items, by what they are there for:
 | Sign (`insights.md`) | On what | Shown |
 |---|---|---|
 | K1. Holds the others | "Give each reader one account for the website and the app", in 2.0, holds 4 | on any day |
-| K2. The plan contradicts itself | a work item of 2.0 waits for one of 2.1 | on any day |
+| K2. The plan contradicts itself | in `website`, a work item of 2.0 waits for one of 2.1; in `mobile`, one of 2.0 waits for one of `cards`, planned in 3.0 | on any day |
 | K3. Already done elsewhere | "Send a reminder two days before a loan is due", done in `website`, open in `mobile` | on any day |
-| K4. The release holds too much | 2.0, over the two trackers: HERMES suggests a date. 2.1 of `website`: HERMES names work items to move | on any day, each with a chance from 10 to 45 % |
+| K4. The release holds too much | 2.0, over the two trackers: HERMES suggests a date. 2.1 of `website`: HERMES names work items to move | on any day, each with a chance from 10 to 50 % |
 | K6. Will not be done | the 32 old ideas | on any day |
 | K7. A subject rises | payments, 8 in 4 weeks | on any day |
 | K8. A subject takes longer | accessibility | on any day |
 | K5. The open work grows | nothing | "None now." |
 | K10. The pace drops | nothing | "None now.", and "Not checked" from 22 November to 23 January |
 
-That is 8 suggestions of 7 kinds, 5 of them predictions.
+That is 9 suggestions of 7 kinds, 5 of them predictions.
 
 #### What HERMES remembers
 
-- **Its forecasts** of 2.0 on days -20, -15, -10, -5 and -1. The cautious date went back by 3 weeks or more in 4
-  weeks: the page of 2.0 says "Its end recedes as fast as time passes.", and "What moved" says at least three things
-  since the week before: the cautious date of 2.0, a work item blocked, two that came into 2.0.
+- **Its forecasts** of 2.0 and 2.1, in both trackers, on days -20, -15, -10 and -5. The cautious date of 2.0 went back by
+  3 weeks or more in 4 weeks: the page of 2.0 of `website` says "Its end recedes as fast as time passes.", and "What
+  moved" says at least three things since the week before: 2.0 no longer holds its due date, two work items came into
+  it, two are blocked.
 - **Two answers**: on day -42, a suggestion about 1.10, which was followed and then done by its due date on day -32;
-  and one put aside, with its reason.
-- **One synchronisation**, on day -1: six changes, and none that failed.
-- **One draft** of a release note, that of 1.10.
+  and on day -40, one put aside as "Not useful", with its reason.
+- **One synchronisation**, on day -5: five changes, and none that failed.
+- **One draft** of a release note, that of 1.10, dated day -29.
 - **One work item of `cards`** taken in "To do", the answer that the mobile app waits for.
 
 #### What each page shows
@@ -195,18 +199,18 @@ That is 8 suggestions of 7 kinds, 5 of them predictions.
 |---|---|
 | Today | figures on each card, 2.0 at risk, its next due date, what moved, the first insight |
 | To do | each queue filled, the waiting list, one work item of `cards`, an inconsistency |
-| What HERMES sees | 8 suggestions, two answers with what came of them |
+| What HERMES sees | 9 suggestions, two answers with what came of them |
 | Work items | 440 work items to filter, children under their parent, stale and incomplete ones, how long each stays in its state |
-| Categorise | 47 work items, with suggested values and how often they were right |
-| Themes | 7 themes with their progress, one shared by the three trackers |
+| Categorise | 40 work items to complete, those of the two trackers that HERMES writes to, with suggested values and how often they were right |
+| Themes | 7 themes with their progress, in the trackers that hold them |
 | Releases | the corrected dates, a timeline of 5 open releases, 19 finished ones |
 | Release 2.0 | its chance, its two dates, their drift, the weeks when it may end, "What if", which tracker decides the end |
 | Release notes | one draft to edit and to export |
-| Links | 18 requests, their ratings, two to arbitrate, two to close |
-| Synchronise, Sync log | what a synchronisation would change, and what the last one did |
+| Links | the 14 links of 18 requests, their ratings, two to arbitrate, two to close |
+| Synchronise, Sync log | what a synchronisation would change, more than 50 writes, so that HERMES asks before it runs (`dry-run.md` R9), and what the last one did |
 | Report | work items created and closed in the last 7 days, two to raise, what moved |
 | Product | three trackers, one wait between two teams, the joined releases, two proposals to answer |
-| Load | five people, the work that remains and their days |
+| Load | five people, the work that remains and their days, one above capacity |
 | Learning | what is recorded, what the past taught, how often it was right |
 
 #### What a demo now opens
@@ -224,8 +228,8 @@ That is 8 suggestions of 7 kinds, 5 of them predictions.
 ### Errors and edge cases
 
 - **The demo cannot start** (no free port for a synthetic tracker, a temporary folder that cannot be written): `hermes
-  --demo` stops (exit 2) with the cause, as today. A first start prints "The invented project did not start: <cause>."
-  and goes on as R18 does, so that HERMES stays usable.
+  --demo` prints "The invented project did not start: <cause>" on the standard error and stops (exit 2), with nothing left
+  of its folder. A first start prints the same and goes on as R18 does, so that HERMES stays usable.
 - **The first profile cannot be written** when "Use my own project" is pressed: nothing stops, and the page says
   "HERMES could not write <path>: <cause>. The invented project stays open."
 - **The button pressed twice, or in two windows**: one restart (`desktop.md` R13); the second page waits for it.
@@ -240,7 +244,7 @@ That is 8 suggestions of 7 kinds, 5 of them predictions.
   (`skeleton.md` R24).
 - **Another machine, or a page of another site**, that sends "Use my own project" is refused (403), like "Quit".
 - **A demo left open for days**: its ages grow with the clock, no date moves, and 2.0 ends up past its due date.
-- **Signs not computed yet**, in the first seconds: "What HERMES sees" says so, as for any project (`insights.md`
+- **Signs not computed yet**, in the first second: "What HERMES sees" says so, as for any project (`insights.md`
   R17).
 - **A clock set far away**, in 1980 or in 2080: City Library follows it. Without a holiday table for that year, the
   dates count no holiday, as `forecast.md` R16 says.
@@ -248,8 +252,8 @@ That is 8 suggestions of 7 kinds, 5 of them predictions.
 ### Non-functional requirements
 
 - **Speed**, on the CI machine and with the packaged application: the first page answers within 5 s of the start, with
-  its work items; each page then answers in under 1 s; the last sign is there within 30 s. Measured with a prototype
-  on 2026-12-31, 4 cores: 2.9 s, 0.18 s for the slowest of 11 pages, 12.7 s.
+  its work items; each page then answers in under 1 s; the last sign is there within 30 s. Measured with the packaged
+  application on 2026-12-31, 4 cores: 4.1 to 4.4 s for the first page, 4.5 to 4.8 s for the last sign.
 - **Privacy**: a demo and a first start read and send nothing outside the machine, and read neither the keyring nor a
   file of the person.
 - **Size**: the texts of City Library add 200 KB at most to the application.
@@ -268,17 +272,20 @@ That is 8 suggestions of 7 kinds, 5 of them predictions.
 - R4: on five start days, a Monday, a Saturday, a 17 August, a 26 November and a 29 February, the same project in
   working days, nothing after day 0 and nothing on a weekend (`CityLibraryTest.kt::countsFromTheDayItStarts`).
 - R5: each page of the navigation opened, with what § What each page shows says of it
-  (`CityLibraryPagesTest.kt::noPageIsEmpty`).
-- R6: on the same five days, the signs of the table and no other
+  (`CityLibraryPagesTest.kt::noPageIsEmpty`), each in under 1 s, the first within 5 s of the start and the last sign within
+  30 s (`CityLibraryPagesTest.kt::staysInItsBudget`).
+- R6: on eight start days, those five and three more, so that each day of the week is there, the signs of the table and no
+  other, on the two releases of K4 a chance from 10 to 50 %
   (`CityLibraryPagesTest.kt::showsTheSameSignsWhateverTheDay`).
-- R7: both suggestions of K4, then "What if" with each (`CityLibraryPagesTest.kt::whatIfBringsTheReleaseBackOnTime`).
+- R7: on the same eight days, both suggestions of K4, then "What if" with each (`CityLibraryPagesTest.kt::whatIfBringsTheReleaseBackOnTime`).
 - R8: what moved, the drift, the two outcomes, the synchronisation and the draft, on the first page opened
   (`CityLibraryPagesTest.kt::remembersFormerDays`).
 - R9: each feature of the table, open or closed with its reason, and the temporary folder gone after the stop
-  (`FeaturesTest.kt::theTableAndThePagesAgree`, `CityLibraryPagesTest.kt::recordsInItsOwnFolder`).
+  (`CityLibraryPagesTest.kt::recordsInItsOwnFolder`, and the features of a demo by the test of `feature-guide.md` R3).
 - R10: a work item changed, a synchronisation, and a write refused by the third tracker
   (`CityLibraryPagesTest.kt::takesWhatIsChanged`).
-- R11: the lines printed (`LaunchTest.kt::printsTheTrackersOfTheDemo`).
+- R11: the lines printed (`LaunchTest.kt::printsTheTrackersOfTheDemo`); a demo that cannot start
+  (`LaunchTest.kt::saysWhyTheDemoDidNotStart`).
 - R12: no address outside `example.org`, no name out of the list of the spec (`CityLibraryTest.kt::namesNothingReal`).
 - R13, R17: a first start in empty folders, its pages, then the folders and the keyring after the stop
   (`FirstProjectTest.kt::opensOnCityLibraryAndLeavesNothing`).
@@ -290,8 +297,7 @@ That is 8 suggestions of 7 kinds, 5 of them predictions.
 - R18: each case of R18, and a demo that cannot start (`FirstProjectTest.kt::startsAsBeforeOtherwise`).
 - R19: the button once the project is the person's own (`FirstProjectTest.kt::opensCityLibraryAgain`).
 - R20: a system in French, then `hermes --demo` on it (`FirstProjectTest.kt::speaksTheLanguageOfTheSystem`).
-- Speed: the CI job that starts the packaged application waits 5 s for the work items, and
-  `CityLibraryPagesTest.kt::staysInItsBudget` measures the pages.
+- Speed: by the second test of R5; the CI job that starts the packaged application prints how long the work items took.
 - **A1.** The owner starts a new HERMES in an empty session, looks around for five minutes, then connects their own
   project, and says what they did not understand.
 
@@ -312,23 +318,31 @@ That is 8 suggestions of 7 kinds, 5 of them predictions.
 
 ### Design
 
-- **`CityLibrary.kt`**, in `conformance`: `cityLibrary(day)` gives the whole project for a start day, without reading
-  a clock: the work items of each tracker with their events, the milestones, the people, the requests, the links and
-  what HERMES remembers. A work item is one line of data: its title, its theme, its release and its days (opened,
-  started, reviewed, closed), counted from day 0. The state, the labels and the history of the tracker are derived
-  from these days, so that they cannot contradict each other.
-- **`CityLibraryTexts.kt`**: the titles, the descriptions and the comments, by tracker and number.
-- **`Demo.kt`**, in `app`: starts the three synthetic servers, `FakeGitLabServer`, `FakeGitHubServer` and
-  `FakeRedmineServer`, with this project, loads `profiles/city-library.json` with their addresses, opens the temporary
-  folder, writes what HERMES remembers in the store and in the learning base, then gives `Main.kt` what it serves.
-  `startDemo` leaves `Main.kt` for it.
+- **`CityLibrary.kt`**, in `conformance`: the class `CityLibrary(start)` gives the whole project for a start day, without
+  reading a clock: a `Side` for each delivery tracker, with its work items, their events and its milestones, then the
+  people, the requests, the links and the comments. `gitLab(token)`, `gitHub(token)` and `redmine(key)` fill the synthetic
+  trackers with it. A work item is one line of data: its title, its theme, its release and its days (opened, started,
+  reviewed, closed), counted back from day 0. The state, the labels and the history of the tracker are derived from
+  these days, so that they cannot contradict each other. The days are irregular, by a draw whose seed never changes.
+- **`CityLibraryTexts.kt`**: the titles, the descriptions and the comments, one line for each work item, the names that the
+  story gives to some of them, by which a text or a blocker is written before its number is known.
+- **`Demo.kt`**, in `app`. `cityLibrary(start)` starts the three synthetic servers, `FakeGitLabServer`, `FakeGitHubServer`
+  and `FakeRedmineServer`, with this project, loads `profiles/city-library.json` with their addresses, and gives an
+  `Invented`: the product, its tokens, the lines of R11, what stops the servers. `Demo.start` creates the temporary folder,
+  has `Memory` write what HERMES remembers in the store and in the learning base (R8), then opens both. `Main.kt` serves
+  them as those of a person, and asks `Invented.recall` for the history once the trackers are read, before the server
+  listens.
 - **What HERMES remembers is data, not a replay** (§ Decisions): forecasts of former days, answers, a run of
   synchronisation and a draft are written with the functions that write them in a real installation.
+- **What it knows of the history comes from `CityLibrary`** (`Invented.recall`): the reading of the history of a real project
+  (`backfillHistory`, `storage.md` R16 and R19) is run on the events that the class already holds, in place of a request for
+  each work item; the base takes them in one transaction (`LearningStore.together`); then the past is replayed and the
+  forecasts of the day are recorded again, corrected by it.
 - **The first start**: `launch` asks `firstTime(env, options)`; when it is, it starts the demo with the window and the
   lock of the installation, and `Ending` gains a third value, that of `POST /own-project`. The loop of `main` then
   starts again without the demo, as after a restart, and opens `/settings/add-tracker` once the protection is chosen.
 - `DemoData.kt` stays for the tests and for WALL-E. The tests that start `--demo` for a reason other than its content
-  give `launch` this small project by an internal parameter.
+  give `launch` this small project by its parameter `invented` (`smallProject` of `TestSupport.kt`).
 
 ### Data model and migrations
 
@@ -336,7 +350,7 @@ None. The demo writes in the tables that exist, in its temporary folder.
 
 ### Interfaces
 
-- `hermes --demo`: same options as today. It reads `profiles/city-library.json`, which the archive also holds, as an
+- `hermes --demo`: the options of `skeleton.md` § Interfaces. It reads `profiles/city-library.json`, which the archive also holds, as an
   example of a profile with several trackers.
 - `POST /own-project`: the right "own settings", from the machine itself, during a first start only (404 otherwise).
   303 to `/restart`; on a failure, 303 to the page it came from, with the sentence of § Errors.
@@ -356,7 +370,7 @@ None. The demo writes in the tables that exist, in its temporary folder.
 ### Decisions and pitfalls
 
 All of 2026-12-31. The owner asked for a richer project that makes sense, that shows all that HERMES can do, and that
-a new HERMES opens on. The rest is proposed here.
+a new HERMES opens on, then approved what follows.
 
 - **A public library.** Everybody has borrowed a book: the film and the newcomer need no explanation. It has readers,
   fees, two products and a neighbouring team. Rejected: the building of HERMES itself, today's subject, which only its
@@ -367,21 +381,32 @@ a new HERMES opens on. The rest is proposed here.
 - **440 work items**, checked with a prototype that served about as many, invented, to HERMES 1.6.0, outside the
   repository. Each sign has its minimum: 20 old work items for K6, 20 of a subject for K8, 60 in all for the
   predictions, two years of past for K8. Fewer work items would take a sign away; more would only cost time.
-- **The prototype proves the signs, not yet the exact picture.** It showed the 7 kinds on five start days, from
-  2026-12-31 to 2027-11-26. With 2.0 due on day +17, its chance went from 34 to 50 % over four days, and at 50 % the
-  sign left; due on day +12, from 28 to 37 % over three. So the due date of a K4 is chosen away from that edge. What
-  the prototype did not reach is a K4 that names work items to move: HERMES suggested a date alone, "Taking work out
-  is not enough". Without 7 work items, the chance of 2.0 in `website` went from 40 to 62 %, then from 37 to 80 % once
-  the past releases were as regular as § What the trackers hold asks. R7 wants 85 %, on 2.1 of `website`: its days are
-  to be tuned while building. Nor did it write what HERMES remembers (R8).
+- **The two releases that hold too much were tuned on eight start days**, one for each day of the week at least: their
+  chance moves with the weekday of the start, as the weeks of the past are cut elsewhere, and with the holidays. The sign leaves above
+  50 %, so the due dates keep each chance away from that edge. Three things made 2.1 of `website` one whose work items
+  HERMES names (R7), and not a date alone: past releases of a regular length (38 to 42 working days), whose last work items
+  come slower than the first, and a release filled at once, on day -20.
+- **The past begins on every day of the week.** Releases of 40 working days each, exactly eight weeks, all began on the
+  weekday of the start: the forecasts learned something else on each day of the week, and the signs came and went.
+- **The work planned in 2.1 was asked for over six months**, not in the last weeks: with more of it among the work items
+  of the last 12 weeks, the open work of `website` grew just enough for K5 when the demo started on a Saturday or a Sunday.
 - **Titles written by hand** (R2). In the first try, titles made of a verb and a noun drawn from lists gave seven
   false "already done elsewhere": HERMES compares texts, and lists look alike. The 440 titles are part of the work of
   lot 1.
 - **Working days, not calendar days** (R4). Counted in calendar days, a demo opened on a Sunday would show work done
   on Saturdays, and a week with 3 working days or 7. In working days, the five days tried gave the same signs.
 - **What HERMES remembers is written, not computed** (R8). Playing the former days again gives true forecasts, but one
-  reading takes 12.7 s until its forecasts are there: 5 of them would delay the first page by a minute. The test of R8
-  checks that they agree with the forecast of the day.
+  reading of the prototype took 12.7 s until its forecasts were there: four of them would delay the first page by a minute.
+  The test of R8 checks what "What moved" and the drift say of them on the first page.
+- **The history is known at the start, not read** (R8). Read as in a real project, a request for each of the 440 work
+  items ended 6 s after the first page, and K4 came 5 s later. Meanwhile the dates of the day, counted without that past,
+  were compared with former ones that had it: "What moved" said that a late release held its due date again. Handed at
+  once, it costs about 1.2 s before the first page, and the last sign is there 0.5 s after it. Rejected: the first page
+  while the history is read, which shows wrong facts for some seconds, to the newcomer and to the film.
+- **The base takes many histories in one transaction.** One for each, 440 waits for the disk took 4.3 s of the start.
+- **HERMES may write to the request tracker and to two of the delivery trackers, not to `cards`** (R10): a demo shows both.
+- **A synchronisation of the demo asks first**: it plans 53 writes, and above 50 HERMES asks, as in a real project
+  (`dry-run.md` R9). It is left so: this is what a person will meet.
 - **A demo records and learns** (R9). This reopens `storage.md` "The demo keeps nothing" and `machine-learning.md` "a
   demo records nothing" (2026-12-19 and 2026-12-24). Their reason holds: the person's data is untouched, and nothing
   invented mixes with a real history. The base goes in the temporary folder too, and restoring a base stays closed.
@@ -392,6 +417,10 @@ a new HERMES opens on. The rest is proposed here.
   it.
 - **The question of the protection comes after** (R13). Asked first, as today, it is about nothing: there is no data
   yet. It comes before the first token is stored, so `encryption.md` R9 loses nothing.
+- **City Library comes before the question of the protection** (R13), the pages of a first start are in the language of the
+  system and the content of City Library is in English, `hermes --demo` being all in English (R20), and the demo records and
+  learns in its temporary folder (R9): the owner's three answers on 2026-12-31. Rejected: everything in English until "Use
+  my own project", which would give a French newcomer a first page in English, against #353; the protection asked first.
 - **A window only** (R18). A service, a machine without a display or a start open to the network must never show an
   invented project to colleagues who expect the real one.
 - **City Library comes back until it is left** (R17). Whoever closed the window without choosing has nothing else to
@@ -402,36 +431,17 @@ a new HERMES opens on. The rest is proposed here.
 
 ### Open questions
 
-Each with the answer that this spec follows; the owner confirms or changes it.
-
-1. **The language of a first start on a French system** (R20). The owner said on 2026-12-31 that the demo stays in
-   English. But since 2026-12-27 (#353), a new HERMES speaks French on a French system from its first page. Followed
-   here: the pages in the language of the system, the content of City Library in English, and `hermes --demo` all in
-   English. The other way: everything in English until "Use my own project", which is simpler and gives a French
-   newcomer a first page in English.
-2. **City Library before the question of the protection** (R13). Followed here: yes, nothing is asked first. The other
-   way: the protection first, as today, and City Library after it.
-3. **The demo records and learns** (R9), which two recorded decisions excluded. Followed here: yes, in its temporary
-   folder. The other way: the late release, the load and the learning pages stay out of the demo and of the film.
+None.
 
 ### Impacts on existing specs
 
-- `skeleton.md`: R14 (the lines printed, the profile), R19 and R22 (for the tests and WALL-E alone), R24 (written at
-  "Use my own project" when a window opened on City Library), R34 (the second sentence of R14 here), R35 (the card),
-  the budget of `/work-items`.
-- `desktop.md`: R3 (the lock of a first start), R13 (a third way to restart), R18 to R20 (the content of the demo),
-  and its decision of 2026-12-27 (#344).
-- `encryption.md`: R9 (after City Library) and R14.
-- `storage.md`: R15 (what is written before the first page), and its decision "The demo keeps nothing".
-- `machine-learning.md`: R19, § Errors "A demo", the page "Learning", and its decision "A demo … records nothing".
-- `feature-guide.md`: R8, R15 (the card "Welcome to HERMES" above that of the tour), R25, and the need "not a demo" of
-  8 features.
+Those of lot 1 are reported. Lot 2 will change:
+
+- `skeleton.md`: R24 (written at "Use my own project" when a window opened on City Library) and R35 (the card).
+- `desktop.md`: R3 (the lock of a first start), R13 (a third way to restart), R18 to R20, and its decision of 2026-12-27
+  (#344).
+- `encryption.md`: R9 (after City Library).
+- `feature-guide.md`: R8 and R15 (the card "Welcome to HERMES" above that of the tour) and R25.
 - `settings.md`: R1 (the button on the page of a demo) and R20 (reached after the protection).
 - `roles-permissions.md`: `/own-project` in the table of the addresses.
-- `application-theme.md`: R17 and R28, whose browser check reads the form of a blocked work item at a fixed address
-  (`tools/layout_check.mjs`).
-- `build.md`: the second profile in the archive. `build.md` R8, `continuous-integration.md` and their workflows,
-  `tools/test_ci.py`: they wait for "12 work items".
-- `user-pages.md`, `docs/about/use.md` (§ Install, § First start) and `docs/about/features.md` (the needs of 8
-  features, and which profile the demo runs on).
-- `README.md` of the specs: the status of this one.
+- `docs/about/use.md` (§ First start).

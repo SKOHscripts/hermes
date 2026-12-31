@@ -57,7 +57,7 @@ class CiTest(unittest.TestCase):
         step = job.split("      - name: No page scrolls sideways\n", 1)[1]
         self.assertLess(job.index("- name: Start the packaged application"), job.index("- name: No page scrolls sideways"))
         order = [step.index(piece) for piece in (
-            "npm ci --prefix tools", "app/build/jpackage/hermes/bin/hermes --demo --port 8000", 'grep -q "12 work items"',
+            "npm ci --prefix tools", "app/build/jpackage/hermes/bin/hermes --demo --port 8000", 'grep -q "440 work items"',
             "node tools/layout_check.mjs http://127.0.0.1:8000 || status=$?", 'kill "$pid"', 'exit "$status"')]
         self.assertEqual(sorted(order), order)
         # The release builds the commit that the checks of main have measured, and waits for no package registry.

@@ -35,8 +35,9 @@ need no administrator right.
    ln -s ~/.local/opt/hermes/bin/hermes ~/.local/bin/
    ```
 
-3. Look around on invented data, with nothing to configure: `hermes --demo`. Its home page offers a guided tour of the
-   pages.
+3. Look around, with nothing to configure: `hermes --demo` opens City Library, the invented project of a network of
+   libraries. Its three trackers and its 440 work items fill every page, you can change what you like, and all of it is
+   gone when HERMES stops. Its home page offers a guided tour of the pages.
 
 ### Update
 
@@ -755,7 +756,7 @@ Folded panels follow the list: the same work items grouped by release and by the
 their own; "Capacity", which compares, for each dated release, the rate its remaining work needs with what the team
 delivers a week, and says which releases are overdue or above that throughput; and "Settings of this page", where
 you choose how many lines each queue shows and which initiatives come first.
-Try it on invented data with `hermes --demo`; the rules are in the
+Try it on the invented project of `hermes --demo`; the rules are in the
 [work queues specification](../spec/work-queues.md).
 
 The "What HERMES sees" page points out what your links and your plan say and no list shows: a work item that holds three

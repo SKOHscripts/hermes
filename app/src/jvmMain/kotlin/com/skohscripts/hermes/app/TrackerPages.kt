@@ -108,7 +108,7 @@ internal fun ownFieldOf(key: String): String = key.substringAfter('.').let { own
 
 /** What the pages of the trackers know of HERMES that runs (settings R19, R20): the [client] that reaches an address, when a tracker was last [read], how far its first [reading] is, and whether it [refused] its token. */
 internal class TrackersHere(
-    val client: (String) -> HttpClient = { Outbound.DIRECT.client(it) },
+    val client: (String) -> HttpClient = { Outbound.direct().client(it) },
     val read: (DeliveryTrackerSettings) -> String? = { null },
     val reading: (DeliveryTrackerSettings) -> String? = { null },
     val refused: (DeliveryTrackerSettings) -> Boolean = { false },

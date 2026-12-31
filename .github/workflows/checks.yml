@@ -96,9 +96,10 @@ jobs:
           Xvfb :99 -screen 0 1400x1000x24 > /dev/null 2>&1 &
           app/build/jpackage/hermes/bin/hermes --demo --port 8000 > "$RUNNER_TEMP/hermes.log" 2>&1 &
           pid=$!
+          started=$SECONDS
           for _ in $(seq 1 60); do
-            if curl -sf http://127.0.0.1:8000/work-items | grep -q "12 work items" && grep -q "The window is open." "$RUNNER_TEMP/hermes.log"; then
-              echo "The packaged application serves the demo work items, and its window is open."
+            if curl -sf http://127.0.0.1:8000/work-items | grep -q "440 work items" && grep -q "The window is open." "$RUNNER_TEMP/hermes.log"; then
+              echo "The packaged application serves the demo work items after $((SECONDS - started)) s, and its window is open."
               class=$(xprop -name HERMES WM_CLASS)
               kill "$pid"
               if grep -q "pure virtual method called" "$RUNNER_TEMP/hermes.log"; then
@@ -126,7 +127,7 @@ jobs:
           app/build/jpackage/hermes/bin/hermes --demo --port 8000 > "$RUNNER_TEMP/hermes-layout.log" 2>&1 &
           pid=$!
           for _ in $(seq 1 60); do
-            if curl -sf http://127.0.0.1:8000/work-items | grep -q "12 work items"; then break; fi
+            if curl -sf http://127.0.0.1:8000/work-items | grep -q "440 work items"; then break; fi
             sleep 1
           done
           status=0

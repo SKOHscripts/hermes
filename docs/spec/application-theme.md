@@ -282,7 +282,7 @@ no value of its own and nothing fetched from elsewhere.
   on the right edge says that more waits there. The header of a table stays in view while its rows scroll: against
   the top of the window when the table fits its card, which the script of the page finds and marks; against the top
   of its card otherwise, and without script, the card being never taller than the window. `tools/layout_check.mjs`
-  opens every page of the navigation of the demo, and the form of a blocked work item (`backlog.md` R13), in a browser
+  opens every page of the navigation of the demo, and the form of the first blocked work item (`backlog.md` R13), in a browser
   at 360, 683, 960, 1280 and 1920 px, as the demo gives them, with the long contents above written into their tables,
   then with every menu and every form of a row opened, and fails when a page, or the card of a table that folds (R16) on
   "Work items", "Releases", "Themes", "Categorise" and "Report", scrolls sideways, a card in a closed panel being measured with its
@@ -413,8 +413,9 @@ no value of its own and nothing fetched from elsewhere.
   which is nobody's action, is an alert of its own at the top of the page (`storage.md` R29).
 - **R28.** What a page is there for is on its first screen, when it is opened on the demo in a window of 1280 by 800
   and of 960 by 1000, outside the guided tour, whose card stands above the title (`feature-guide.md` R12). On "Work
-  items", the first row of the list is wholly inside the window (`backlog.md` R1); on "To do", the explanation of how
-  the list is built is (`work-queues.md` R32). The main button of a page (R9) is inside
+  items" of one tracker, none of whose work items is blocked by a later release, the first row of the list is wholly inside the window
+  (`backlog.md` R1): those that are blocked come first, on purpose. On "To do", the title of the explanation of how
+  the list is built is (`work-queues.md` R32), under what HERMES sees and the figures. The main button of a page (R9) is inside
   the same windows: beside the title on "Synchronise" (R10); in the panel "New link" above the tables on "Links"
   (`links.md` R3); and, where it ends a form longer than the window, in a bar that stays at the bottom of the window
   while the page scrolls: "Save the settings" on "Settings", where the bar follows the form, which its button names, so
@@ -703,8 +704,8 @@ no value of its own and nothing fetched from elsewhere.
   (`ThemeTest.kt::saysWhenANoticeFailed`); what to do after it, by the tests of `providers.md` R46; each action that
   fails is read as an alert by the test of its own requirement, in its spec; the edit of a work item whose link write
   failed while the rest was written (`BacklogEditTest.kt::saysALinkThatCouldNotBeWritten`).
-- R28: on the demo, at 1280 by 800 and 960 by 1000, the first row of the list of "Work items", above its bar, the
-  explanation of the list of "To do", and the main button of "Synchronise", of "Links", by the line of its panel, and
+- R28: on the demo, at 1280 by 800 and 960 by 1000, the first row of the list of "Work items" of the app, above its bar, the
+  title of the explanation of the list of "To do", and the main button of "Synchronise", of "Links", by the line of its panel, and
   of the edit page of a work item inside the window, and the bar of "Work items" and of the edit page still inside it
   once the page is scrolled to its middle (`tools/layout_check.mjs`, pass "first screen", which names the page, the
   window and the distance when it fails, and measures the button of "Settings" when the page has one: the demo keeps
@@ -1222,6 +1223,10 @@ node tools/layout_check.mjs http://127.0.0.1:8000   # R17: exit 1 when a page of
   towards the start of the line, where a page cannot scroll: it is never wider than the window less its margins,
   and the layout check lists a panel that the window cuts. Pitfall: the check of CI runs on the
   demo in English, whose words are shorter; a table that fits there may not in French.
+- **The first screen is that of one tracker** (2026-12-31, #490). R28 was written on a demo of one tracker and 12 work items. On City
+  Library, whose three trackers each have a line under the title and one on their hierarchy, the first row of "Work items"
+  is 181 px under a window of 1280 by 800, and the explanation of "To do", which now comes after two suggestions, ends 334 px under it.
+  The check measures what still holds. A shorter top for a product of several trackers would be a change of these pages.
 - **"Level" folds on a phone** (2026-12-31, #490): in "Stuck work items", the sentence under it made the table 42 px wider than its card at
   360 px, in a column of three words. Nobody saw it before: the former demo had too little past for that sentence.
 - **A main button in a folded panel** (2026-12-25, #245, choice of the implementation): on "Links" the main
@@ -1301,7 +1306,7 @@ node tools/layout_check.mjs http://127.0.0.1:8000   # R17: exit 1 when a page of
 - **The tables of the report fold too** (2026-12-30, #220, R16): at 360 px the ongoing releases scrolled sideways, and
   the risk, the column to look at, was out of sight. The release and its risk stay, as the change of an indicator does.
   In a product, the figures that carry the part of each tracker fold as well: in columns, their parts took a line a word.
-  The browser check measures the cards of the report from now on, in the demo, which has one tracker.
+  The browser check measures the cards of the report from now on, in the demo, which had one tracker then.
 
 ### Open questions
 

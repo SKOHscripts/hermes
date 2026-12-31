@@ -209,7 +209,7 @@ class TourTest {
     private suspend fun started(vararg args: String, check: suspend (HttpClient) -> Unit) {
         val env = inClear(mapOf("XDG_DATA_HOME" to "$folder/data", "XDG_CONFIG_HOME" to "$folder/config", TOKEN_VARIABLE to TEST_TOKEN))
         val err = mutableListOf<String>()
-        val running = assertIs<Launch.Running>(launch(args.toList(), env, MemoryKeyring(), {}, err::add) { null }, "$err")
+        val running = assertIs<Launch.Running>(launch(args.toList(), env, MemoryKeyring(), {}, err::add, invented = ::smallProject) { null }, "$err")
         try {
             HttpClient().config {
                 followRedirects = false

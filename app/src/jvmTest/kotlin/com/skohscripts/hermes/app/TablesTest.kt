@@ -41,7 +41,7 @@ class TablesTest {
     /** The pages of the demo, each read once from an instance started on a port of its own. */
     private suspend fun demo(pages: List<String>): Map<String, String> {
         val env = mapOf("XDG_DATA_HOME" to createTempDirectory("tables-data").toString())
-        val running = assertIs<Launch.Running>(launch(listOf("--demo"), env, MemoryKeyring(), {}, {}, Machine(appPath = null) { }) { null })
+        val running = assertIs<Launch.Running>(launch(listOf("--demo"), env, MemoryKeyring(), {}, {}, Machine(appPath = null) { }, invented = ::smallProject) { null })
         try {
             return HttpClient().use { client -> pages.associateWith { flat(client.get("http://127.0.0.1:${running.port}$it").bodyAsText()) } }
         } finally {

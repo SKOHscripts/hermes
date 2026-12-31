@@ -85,8 +85,8 @@ internal class Outbound private constructor(private val env: Map<String, String>
             listOfNotNull(bundle?.takeIf { env["SSL_CERT_FILE"] == "$it" }?.let { "The certificates of the trackers are those of $it (SSL_CERT_FILE)." })
 
     companion object {
-        /** No proxy and the certificates of the JVM: the demo, whose trackers are on this machine. */
-        val DIRECT = Outbound(emptyMap(), null, null)
+        /** No proxy and the certificates of the JVM: a demo, whose trackers are on this machine. One for each, as its end closes its clients. */
+        fun direct() = Outbound(emptyMap(), null, null)
 
         /**
          * `SSL_CERT_FILE` when it names a file, which must hold certificates; else those of the machine when it has

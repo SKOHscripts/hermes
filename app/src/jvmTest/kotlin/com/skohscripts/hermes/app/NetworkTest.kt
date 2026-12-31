@@ -129,7 +129,7 @@ class NetworkTest {
                 .lines(listOf("https://gitlab.example.org/api/v4", "https://requests.example.org")),
         )
         assertEquals(emptyList(), Outbound.of(emptyMap(), bundle).lines(listOf("https://gitlab.example.org/api/v4")))
-        assertEquals(emptyList(), Outbound.DIRECT.lines(listOf("https://gitlab.example.org/api/v4")))
+        assertEquals(emptyList(), Outbound.direct().lines(listOf("https://gitlab.example.org/api/v4")))
     }
 
     /**

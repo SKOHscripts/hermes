@@ -76,7 +76,7 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
 - **R25.** A word of the example is a value that `profiles/example.json` invents and that a profile still holds as the
   example writes it. When HERMES starts with a profile, one function of the core gives these words, each with its key,
   and the pages where they count say them: "Synchronise" (`dry-run.md` R4), "Links" (`links.md` R3) and those of the
-  projected ends (`forecast.md` R16, R17, `weekly-report.md` R10). The demo runs on the example on purpose, and says
+  projected ends (`forecast.md` R16, R17, `weekly-report.md` R10). The demo runs on a profile of its own, and says
   none.
   - **The labels** of `dependencies.priorityScale`, `dependencies.blockedLabel`, `dependencies.fallbackState`,
     `requestTracker.versionLabelPrefix` and `priorities.arbitrateLabel`. Once a cached work item bears a label of one of
@@ -205,10 +205,10 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
 - **R12.** (moved to `backlog.md` R1 on 2026-12-19, where the page reads the cache)
 - **R13.** (withdrawn on 2026-12-19: the page reads the cache, and a tracker that cannot be read is the notice of a
   failed refresh, `work-queues.md` R25)
-- **R14.** When the owner runs `hermes --demo [--port N]`, HERMES starts the synthetic tracker (R18) on a free
-  loopback port, loads the example profile with its API address replaced by the synthetic tracker's and the token
-  "demo-token", then starts as in R10, and also prints "Demo tracker at <api address>, project
-  example-group/example-project, token demo-token." Its local store is in a temporary folder (`desktop.md` R19), refreshed once
+- **R14.** When the owner runs `hermes --demo [--port N]`, HERMES starts the synthetic trackers of City Library, its
+  invented project (`demo.md` R1), each on a free loopback port, loads the profile of the demo with their addresses and the token
+  "demo-token", then starts as in R10, after a line for each tracker (`demo.md` R11). Its local store is in a temporary folder
+  (`desktop.md` R19), refreshed once
   (`storage.md` R15). Its dry run starts off, unless `--dry-run` is given (`dry-run.md` R2, R3).
 
 - **R34.** Every page of a demo that has the header says so there, by the chip "Demo" and its sentence "This is the
@@ -263,9 +263,10 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
   applies (method, path, body), as the connector's plan mode does (`providers.md` R15). Tests use it in memory, without a socket; the demo (R14) and the native tests of WALL-E use it over HTTP on
   127.0.0.1. Tests can make it answer a given status, a malformed body, a redirection, or pages that never end
   (PRV-13, the subset the skeleton reads).
-- **R19.** The synthetic tracker holds only invented data: the demo project `example-group/example-project` with 12
+- **R19.** For the tests and WALL-E, the synthetic tracker holds the small project `example-group/example-project`, invented too, which
+  `hermes --demo` served until 2026-12-31 (`demo.md` R3), with 12
   work items numbered 1 to 12, 8 open and 4 closed, whose titles describe building HERMES itself, and whose open
-  items carry the labels of the example profile, assignees, dates and blockers, so that the "To do" page of the demo
+  items carry the labels of the example profile, assignees, dates and blockers, so that the "To do" page
   shows several queues, one item almost finished and one after unblocking among them, a waiting group and
   inconsistencies (`work-queues.md` R22), and "What HERMES sees" one insight, a work item that holds three others
   (`insights.md` R1); ten of the items
@@ -275,23 +276,22 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
   not in the backlog, so that a release note has sections to edit and an image to embed (`release-notes.md` R6, R14),
   and work item 3 is a child of work item 2, so that the inventory has a child, two tasks and a last comment to list
   (`backlog.md` R20); the project has those two milestones and three members, so that
-  an item can be edited (`backlog.md` R8); the demo starts with seven links of its requests already recorded, as a
+  an item can be edited (`backlog.md` R8); the application starts on it with seven links of its requests already recorded, as a
   synchronisation would have left them, so that the page of links has figures, filters and groups to show
   (`links.md` R17 to R19): one waits for an arbitration, its ratings far apart (`links.md` R23), one was arbitrated and
   has no work item yet, one targets the work item that is past its due date, one is to close, one reopened and one done
   (`links.md` R16); the ratings are those of the three invented stakeholders of the example profile, the requests those
   of two invented teams; the blocker of one work item is one of these requests, which "To do" then names; tests add their
-  own generated projects. The same demo data feeds the demo, the tests of the page and the tests of WALL-E, so the
+  own generated projects. The same data feeds the tests of the application and those of WALL-E, so the
   application and WALL-E are shown to read the same items.
 - **R20.** In every test of this spec, the synthetic tracker records zero write attempts, WALL-E's dry run on the demo
   project included.
-- **R22.** When the demo starts, it also serves a synthetic request tracker (`providers.md` R23) on 127.0.0.1, with
+- **R22.** When the application starts on the project of R19, it also has a synthetic request tracker (`providers.md` R23) on 127.0.0.1, with
   the key "demo-key", holding invented requests: 4021, with the sub-requests 4022 and 4023, and 4024, resolved, each
   with the followed field of the example profile, and 4025 to 4031, one for each link of R19; 4021 to 4024 are
-  left unlinked, to be linked by hand. The profile of the demo names it, with the steering section on
-  (`links.md` R27), which the example profile leaves off, and the demo prints "Demo
-  request tracker at http://127.0.0.1:<port>, requests 4021 to 4031, key demo-key." after its tracker line, so that
-  a link can be recorded and synchronised (`links.md` R8, R9).
+  left unlinked, to be linked by hand. The profile of those tests names it, with the steering section on
+  (`links.md` R27), which the example profile leaves off, so that
+  a link can be recorded and synchronised (`links.md` R8, R9). The requests of the demo are those of `demo.md`.
 - **R21.** When a request reaches the application with a `Host` header that names neither `127.0.0.1` nor
   `localhost`, whatever the route, HERMES answers 403 and does nothing: a page of another site whose name is made to
   resolve to the loopback address (DNS rebinding) reads no page and sends no form. The network mode adds the
@@ -362,8 +362,8 @@ scope), and the build it relies on is durable, in [`build.md`](build.md).
 - **Logs.** The application logs at the WARN level and above, without the request log of the server, so no request
   header is ever logged.
 - **Network.** The application listens on 127.0.0.1 only. Tests reach no host other than 127.0.0.1 (`build.md`).
-- **Performance.** With the synthetic tracker on loopback, `/work-items` for the demo project answers in under 1 s,
-  and WALL-E's dry run on the demo project finishes in under 2 s, process start included. With 10,000 work items in the
+- **Performance.** With the synthetic trackers on loopback, `/work-items` for the demo answers in under 1 s,
+  and WALL-E's dry run on the project of R19 finishes in under 2 s, process start included. With 10,000 work items in the
   cache, the home page answers in under 3 s when nothing has counted its figures yet, and in under 200 ms afterwards.
   Measured on 2026-12-28: 1.0 s in a program that has just started, 0.4 s in one that has run, then 8 ms.
 - **Accessibility.** The page is plain HTML with `lang="en"`, a `<caption>` on the table and header cells with
@@ -527,7 +527,7 @@ withdrawn in the index.
   (projects, work items, milestones, links, counters of the requests and of the write attempts, writes applied, fault
   switches), whose
   `handle(method, path, query, privateToken, body)` the server calls with the body of a write; `FakeGitLabServer.start(fake, port = 0)` serves it with
-  Ktor's CIO server on 127.0.0.1 and returns its address; `DemoData` fills the demo project (R19). Tests in memory wrap
+  Ktor's CIO server on 127.0.0.1 and returns its address; `DemoData` fills the project of R19, `CityLibrary` that of the demo (`demo.md` § Design). Tests in memory wrap
   the handler in Ktor's `MockEngine`.
 - **`app`** (jvmMain): `Main.kt` parses the command line (R9, R10, R14, `--version`) in `launch(args, env, keyring,
   out, err, readToken)`, which returns an exit code or the running server, so tests call it without a process, and
@@ -537,8 +537,8 @@ withdrawn in the index.
   Service (R8, R9); `HomePage.kt` holds the home page, and `HEADINGS` of `ToDoView.kt` the headings and the pages
   of the navigation (R11). `Today.kt` counts the figures of its cards with the functions of the pages that they lead to
   (R35 to R38): `toDoModel`, `toCategorise`, `backlogHygiene`, `releases`, `heldBack` and `Insights.seen`; the loop
-  that computes the insights again counts them too (`followInsights`). `--demo` reads the example profile from the image's resources, copied from
-  `profiles/example.json` at build time. SLF4J
+  that computes the insights again counts them too (`followInsights`). The first profile and that of `--demo` are read from the image's resources, copied from
+  `profiles/example.json` and `profiles/city-library.json` at build time (`demo.md` § Design). SLF4J
   simple, configured at WARN in `simplelogger.properties`. A free port is found by binding a socket to it first.
   `KnownHosts`, a Ktor plugin of `Main.kt` installed before the pages, refuses the other hosts (R21) and adds to
   every answer the two headers that forbid frames (R23).
@@ -557,7 +557,7 @@ None: nothing is stored.
 | Command | Effect |
 |---|---|
 | `hermes [--profile PATH] [--port N] [--network] [--no-window] [--dry-run]` | Serves the pages (R10), for other machines too (`exports-and-sharing.md` R13), in a window unless told not to (`desktop.md` R1), writing nothing to the tracker (`dry-run.md` R3). |
-| `hermes --demo [--port N] [--network] [--no-window] [--dry-run]` | Demo on the synthetic tracker (R14). |
+| `hermes --demo [--port N] [--network] [--no-window] [--dry-run]` | The demo, on its synthetic trackers (R14). |
 | `hermes --check-keyring [--profile PATH]` | The keyring diagnostic (`settings.md` R6). |
 | `hermes token set [--tracker NAME \| --request-tracker] [--profile PATH]` | Stores the token (R9), or the key of the request tracker (`links.md` R7). |
 | `hermes import FILE [--profile PATH] [--write]` | Imports the export of the reference implementation (`cutover-import.md` R3). |
@@ -728,10 +728,10 @@ Files: `profiles/profile.schema.json` (JSON Schema 2020-12, `additionalPropertie
   in Phase 7 (`providers.md` § Out of scope), with its guard in the connector's request layer.
 - **Texts the spec left open** (2026-12-18, at implementation), all on the standard error with exit 2 unless said:
   `hermes` prints "unknown option <option>" or "option <option> needs a value" followed by its usage (the lines
-  of § Interfaces, after "usage: "), "--port must be a number from 1 to 65535", "--demo reads the example profile:
+  of § Interfaces, after "usage: "), "--port must be a number from 1 to 65535", "--demo has a profile of its own:
   leave out --profile", "profile <path>: cannot be read: <cause>", and "cannot store the token in the keyring:
   <cause>"; `hermes token set` prompts "Token: " on a terminal. The table's caption is "Work items of <project>". The
-  demo prints its tracker line before the line of R10.
+  demo prints the lines of its trackers before the line of R10.
 - **WALL-E's texts the spec left open** (2026-12-18, at implementation; replaced on 2026-12-18 by `ci-robot.md`
   R2 to R6, which keeps the option messages and the empty variable counting as missing): a missing setting gives "wall-e: missing
   <list>", the list joined by ", " from "--api-url or CI_API_V4_URL", "--project or CI_PROJECT_ID" and
