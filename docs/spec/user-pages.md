@@ -40,9 +40,18 @@ section to the site, in English, content first: its look follows the current sit
     a terminal and from the applications menu, the encryption of the data (`encryption.md`), the move from the Python
     version, and how to follow the work.
 - **R2.** The home page links to the five pages under its description.
-- **R3.** The README keeps its header, the picture of the film (`film.md` R10), its warning, its two-paragraph
-  description and its licence; its user sections become a heading, one sentence and a link each ("What HERMES does",
-  "Features", "Story", "Roadmap", "Using HERMES"); "Follow the work", which is for contributors, stays as it is.
+- **R3.** The README has the order of that of Kairos, so that whoever knows one finds their way in the other:
+  - the name, with the logo at its right, then two rows of badges. The first says the state of the project, live: the
+    checks of `main`, the latest release, the downloads, the commits, the licence. The second says what HERMES is: the
+    data on the machine, the trackers, what it writes, the suggestions, the forecasts, machine learning, the platform,
+    the languages of its pages, Kotlin Multiplatform, the specifications. Each badge leads to what it sums up: a page
+    of GitHub, a section of the site or of the README, or a file;
+  - the introduction, one paragraph, then the platform with the link to the installation and the command of the demo,
+    the picture of the film (`film.md` R10), the warning, and one sentence on the [wip] suite;
+  - the user sections, a heading, one sentence and a link each: "What HERMES does", "Story", "Machine learning, trained
+    on your past releases", "Install", "Features", "Using HERMES", "Roadmap";
+  - "Development", for contributors: what HERMES is written in, the commands that build it, the documentation site, the
+    specifications, the code map and the contribution rules; then the licence.
 - **R4.** The build fails (wip `docs-site.md` R16) when an "About" page links to a file that does not exist, like any page.
 - **R5.** "Using HERMES" says how to install a released version on Linux, how to update it, start it and leave it:
   - lines to paste in a terminal, from bash, zsh or fish, that name no version: they take the two files of the latest
@@ -84,7 +93,10 @@ section to the site, in English, content first: its look follows the current sit
 ### Success criteria
 
 - R1, R2: the built site has the pages that `docs-site.json` names in the sidebar after "Overview", the roadmap shows the phases table, and the home page links to them under its description (the generator's `test_about_section`, in SKOHscripts/wip, tools/test_make_site.py).
-- R3: the README links to the five pages (`tools/test_user_pages.py::UserPagesTest.test_readme_points_to_about`).
+- R3: the README has its sections in that order, and links to the five pages
+  (`tools/test_user_pages.py::UserPagesTest.test_readme_points_to_about`); its logo, its two rows of badges, its
+  introduction, its installation and the film come in that order, and each section that a badge or a sentence leads to exists
+  (`tools/test_user_pages.py::UserPagesTest.test_readme_starts_like_that_of_kairos`).
 - R4: a broken link in an "About" page, or a missing page, fails the build (the generator's `test_about_broken_link`, in SKOHscripts/wip, tools/test_make_site.py).
 - R5: the page names the files that the release workflow publishes, and its profile holds the keys that
   `profiles/profile.schema.json` requires and no other
@@ -116,7 +128,7 @@ the phases (wip `docs-site.md` R3, R4).
 |------|------|-------|
 | R1 | `docs-site.json`, `docs/about/index.md`, `docs/about/features.md`, `docs/about/story.md`, `docs/about/roadmap.md`, `docs/about/use.md` | the generator's tests, in wip |
 | R2 | `docs-site.json` | the generator's tests, in wip |
-| R3 | `README.md` | `tools/test_user_pages.py::UserPagesTest.test_readme_points_to_about` |
+| R3 | `README.md` | `tools/test_user_pages.py::UserPagesTest.test_readme_points_to_about`, `tools/test_user_pages.py::UserPagesTest.test_readme_starts_like_that_of_kairos` |
 | R4 | `docs-site.json` | the generator's tests, in wip |
 | R5 | `docs/about/use.md` | `tools/test_user_pages.py::UserPagesTest.test_use_says_how_to_install`, `tools/test_user_pages.py::UserPagesTest.test_use_lines_run_as_written`, `tools/test_user_pages.py::UserPagesTest.test_use_says_how_to_leave` |
 
@@ -141,6 +153,11 @@ the phases (wip `docs-site.md` R3, R4).
   does not have, is their only difference. The lines are given to `bash -e`, so that nothing is deleted once a line has
   failed, and so that they run the same from fish or zsh. They fall back on `wget`: the desktop of Ubuntu brings no
   `curl` (its lists of packages for 24.04 and 26.04).
+- **The README follows that of Kairos** (owner, 2026-12-31): the same order, and the badges that HERMES did not have. The
+  second row has the colours of the logo, slate `3F4D5F` and its teal darkened to `1E7E86`: white text on the teal of the
+  logo, `27A3AC`, has a contrast of 3.0:1, against 4.8:1 on this one. The badges come from shields.io, which GitHub loads
+  through its own server; the site loads nothing from another origin, so its home page leaves them out
+  (SKOHscripts/wip, spec of the documentation site, its R21).
 - **Pitfall**: the phases table replaces one line of the roadmap source, so an error reported after the marker names a
   line number of the expanded text. Keep the marker near the end of the page.
 

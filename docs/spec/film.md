@@ -61,8 +61,8 @@ film does, with the pages of HERMES themselves, and a person makes it again with
 - **R9.** The page "What HERMES does" of the site shows the film under its first paragraph: a picture until the person
   presses play, then the controls of the browser. A link under it leads to the text of the nine parts, at the end of the
   page. Nothing plays by itself.
-- **R10.** The README shows that picture at its top, under its title and above its warning. It leads to the page of the
-  site, since a README shows no video that it holds.
+- **R10.** The README shows that picture below its logo, its badges, its introduction and the way to install HERMES, and
+  above its warning. It leads to the page of the site, since a README shows no video that it holds.
 
 ### Business rules and data
 
@@ -114,7 +114,7 @@ film does, with the pages of HERMES themselves, and a person makes it again with
   (`tools/test_film.py::FilmTest.test_music`); without this file, the command stops
   (`tools/test_film.py::CommandTest.test_makes_nothing_without_its_music`).
 - R9, R10: the page shows the film under its first paragraph, with every sentence of the script in text, and the README
-  shows its picture above its warning (`tools/test_user_pages.py::UserPagesTest.test_film_is_shown`).
+  shows its picture between the way to install HERMES and its warning (`tools/test_user_pages.py::UserPagesTest.test_film_is_shown`).
 
 ### Out of scope / deferred
 
@@ -209,8 +209,9 @@ None: the film touches neither the store nor the profile.
   each time, for a site that builds without network and a film that somebody looked at. Rejected: a film made by CI at
   each release, which nobody would look at before it is published; a file of the GitHub release, which the site cannot
   show since it loads nothing from another origin (`docs-site.md`).
-- **At the top of the README** (owner, 2026-12-31), above the warning, where this spec first put it below: it is what a
-  visitor sees first.
+- **In the README, below the logo, the badges and the introduction** (owner, 2026-12-31), as in that of Kairos: the
+  visitor reads what HERMES is and how to have it, then sees it. It stays above the warning. It first came right under the
+  title, above every word.
 - **The whole music is kept, not only what the film plays**: its checksum is that of the file its author published,
   which shows where it comes from.
 
