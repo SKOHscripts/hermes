@@ -249,13 +249,12 @@ no value of its own and nothing fetched from elsewhere.
   of rank 4 and over; under 96rem those of rank 5. A folded column is not drawn, and its value is shown in the
   main cell of the row, on a secondary line, as its name then its value, which wrap as one; the chips of a folded
   column of labels come last, on their own line, and they and the link of an action say what they are without a
-  name. Nothing a row says disappears: the page writes the value in its column and in the main cell, and the
-  stylesheet draws one of the two at every width, never both. An empty value writes no line, nor does the dash of
-  a value that a row lacks (`backlog.md` R5), nor a value that the row always says elsewhere: the tracker of a work
-  item, which its number names (`product.md` R43). The main column, a
+  name. A line under a value (R20) follows it there, after a point. Nothing a row says disappears: the page writes the
+  value in its column and in the main cell, and the stylesheet draws one of the two at every width, never both. An
+  empty value writes no line, nor does the dash of a value that a row lacks (`backlog.md` R5), nor a value that the
+  row always says elsewhere: the tracker of a work item, which its number names (`product.md` R43). The main column, a
   column of controls and the box of a row never fold: a field cannot be written twice. The widths are those of the
-  card, not of the window, so that a table in a folded panel follows its own room. The ranks of the tables
-  that fold:
+  card, not of the window, so that a table in a folded panel follows its own room. The ranks of the tables that fold:
 
   | Table | Always | Rank 2 | Rank 3 | Rank 4 | Rank 5 |
   |---|---|---|---|---|---|
