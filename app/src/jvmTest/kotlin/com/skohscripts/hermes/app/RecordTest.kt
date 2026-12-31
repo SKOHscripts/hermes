@@ -95,7 +95,7 @@ class RecordTest {
         assertTrue(file.exists())
         assertTrue("The history of the work items is recorded in $file at each refresh (profile key learning.record)." in out, out.toString())
         out.clear()
-        assertIs<Launch.Running>(launch(listOf("--demo"), emptyMap(), MemoryKeyring(), out::add, err::add) { null }).stop()
+        assertIs<Launch.Running>(launch(listOf("--demo"), emptyMap(), MemoryKeyring(), out::add, err::add, invented = ::smallProject) { null }).stop()
         assertTrue(out.none { "recorded" in it }, out.toString())
         assertEquals(emptyList(), err)
     }

@@ -4,6 +4,8 @@
 
 <p align="center">An open-source steering tool for IT products.</p>
 
+[![HERMES in 75 seconds: watch the film](docs/about/film-play.jpg)](https://skohscripts.github.io/hermes/about/)
+
 > [!WARNING]
 > **Under active development.** HERMES was rebuilt here, specification first, from a tool used in production
 > elsewhere, which it replaced on 2026-12-27. It runs on Linux.

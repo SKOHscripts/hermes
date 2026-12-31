@@ -326,13 +326,14 @@ progress.watch::-moz-progress-bar { background: var(--amber); }
   font-size: var(--type-body-s); line-height: var(--line-note); font-weight: var(--weight-regular); color: var(--text-2);
 }
 /* A line under a value is a block with the line of a note: the break that precedes it in the markup is not drawn.
-   In the line of a folded value it follows its value. */
+   In the line of a folded value it follows its value, after a point. */
 .sub { display: block; }
 /* In a table written by hand, which scrolls in its card when the width lacks (R17), a cell with a line under its
    value keeps the room to read that line. */
 .table-card td:has(> .sub):not([class*="col-"]) { min-width: var(--field-s); }
 br:has(+ .sub) { display: none; }
 .folded .sub { display: inline; }
+.folded .sub::before { content: "· "; }
 .note { max-width: var(--measure); }
 /* The sentence of an empty list or section is not a value. */
 .empty {

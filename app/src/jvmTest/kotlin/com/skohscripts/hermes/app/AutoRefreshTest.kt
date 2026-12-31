@@ -153,7 +153,7 @@ class AutoRefreshTest {
     }
 
     /** Waits for what happens in the background, 20 s at most. */
-    private suspend fun until(what: String, seen: () -> Boolean) = withContext(Dispatchers.Default) {
+    private suspend fun until(what: String, seen: suspend () -> Boolean) = withContext(Dispatchers.Default) {
         withTimeoutOrNull(20.seconds) { while (!seen()) delay(10.milliseconds) } ?: fail("not seen: $what, $err")
     }
 
@@ -401,7 +401,7 @@ class AutoRefreshTest {
 
         /** Starts HERMES with [env], checks it, then stops it. */
         suspend fun started(env: Map<String, String>, vararg args: String = arrayOf("--profile", "$profile"), check: suspend (Launch.Running) -> Unit) {
-            val running = assertIs<Launch.Running>(launch(args.toList(), env, MemoryKeyring(), {}, err::add) { null }, "$err")
+            val running = assertIs<Launch.Running>(launch(args.toList(), env, MemoryKeyring(), {}, err::add, invented = ::smallProject) { null }, "$err")
             try {
                 check(running)
             } finally {
@@ -438,8 +438,8 @@ class AutoRefreshTest {
                     DriverManager.getConnection("jdbc:sqlite:${(demoStores() - before).single()}").use { file -> file.createStatement().use { it.execute("DELETE FROM cache_refresh") } }
                     val page = client.get("http://127.0.0.1:${running.port}/work-items").bodyAsText()
                     assertTrue("never refreshed" in page && CHIP !in page, page)
-                    val milestones = client.get("http://127.0.0.1:${running.port}/milestones").bodyAsText()
-                    assertTrue("The history of the tracker was never read" in milestones, milestones)
+                    // Its history is read once, as its dates need it (demo R9).
+                    until("the history of the demo") { "The history of the tracker was never read" !in client.get("http://127.0.0.1:${running.port}/milestones").bodyAsText() }
                 }
             }
         } finally {
@@ -447,7 +447,7 @@ class AutoRefreshTest {
         }
     }
 
-    private fun demoStores(): Set<Path> = Path.of(System.getProperty("java.io.tmpdir")).listDirectoryEntries("hermes-demo*").map { it.resolve(StoreFiles.CACHE) }.toSet()
+    private fun demoStores(): Set<Path> = Path.of(System.getProperty("java.io.tmpdir")).listDirectoryEntries("hermes-demo*").map { it.resolve("hermes/${StoreFiles.CACHE}") }.toSet()
 
     /**
      * storage R29: while HERMES reads by itself, every page says so in its header, and the page "Work items" with

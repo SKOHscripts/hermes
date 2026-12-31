@@ -197,7 +197,7 @@ class LearningPageTest {
     fun saysWhyNothingIsRecorded() {
         notRecorded(profile, null) { client ->
             val html = client.get("/learning").bodyAsText()
-            assertParts(html, "The demo records nothing: its project is synthetic.")
+            assertParts(html, "The project of the demo is invented: its history goes in a folder that is deleted when the demo stops.")
             assertFalse("Forget what was learned" in html)
             assertEquals(HttpStatusCode.NotFound, client.forget(confirmed = true).status)
         }

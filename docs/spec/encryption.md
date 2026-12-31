@@ -151,7 +151,7 @@ which HERMES never needs to work.
 #### What does not change
 
 - **R14.** When HERMES runs its demo (`hermes --demo`), it asks for no passphrase and encrypts nothing: its data is
-  synthetic and its store is deleted when it stops.
+  synthetic, and its store and its learning base are deleted when it stops.
 - **R15.** When an installation is in clear, every behaviour is the one of today: no page of this spec is shown
   but "Encrypt this installation" in the settings, and no file changes.
 

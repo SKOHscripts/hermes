@@ -78,7 +78,7 @@ class AppWindowTest {
         }
 
         val env = inClear(mapOf("XDG_DATA_HOME" to "${createTempDirectory("window-data")}")) + DISPLAY
-        val running = assertIs<Launch.Running>(launch(listOf("--demo"), env, MemoryKeyring(), {}, {}, Machine(appPath = null, window = { window }) { }) { null })
+        val running = assertIs<Launch.Running>(launch(listOf("--demo"), env, MemoryKeyring(), {}, {}, Machine(appPath = null, window = { window }) { }, invented = ::smallProject) { null })
         try {
             HttpClient().use { client ->
                 val at = "http://127.0.0.1:${running.port}"

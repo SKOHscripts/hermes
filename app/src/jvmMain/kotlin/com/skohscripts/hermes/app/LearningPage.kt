@@ -110,9 +110,9 @@ private fun givenName(original: String?): String = original.orEmpty().substringA
 /**
  * The learning page (machine-learning R35), "Forget what was learned" (R8), "Save the base to a file" and "Restore"
  * (R43, R44, encryption R13). [record] is the record of the run, `null` when nothing is recorded; [dataFolder] the
- * data directory, which a demo does not have; [start] what HERMES said of the base when it started, shown as it was
- * said; [elsewhere] says whether a call comes from another machine, where no passphrase of a file is typed on an
- * encrypted installation (encryption R4).
+ * data directory, `null` in a demo, whose base goes with it: nothing of it is saved, replaced or forgotten there (demo R9);
+ * [start] what HERMES said of the base when it started, shown as it was said; [elsewhere] says whether a call comes from
+ * another machine, where no passphrase of a file is typed on an encrypted installation (encryption R4).
  */
 internal fun Application.learningPage(
     profile: Profile,
@@ -127,6 +127,9 @@ internal fun Application.learningPage(
     elsewhere: (ApplicationCall) -> Boolean = { false },
 ) {
     val keeps = profile.learning ?: LearningSettings()
+
+    // A real history has no place in an invented project, nor the other way round (demo R9).
+    val own = record.takeIf { dataFolder != null }
 
     /** Whether the call may not type the passphrase of a file: an encrypted installation takes it from its own machine only. */
     fun ApplicationCall.noPassphraseHere() = record?.encrypted == true && elsewhere(this)
@@ -157,8 +160,8 @@ internal fun Application.learningPage(
 
                     h2 { +message("learning.record.heading") }
                     val held = state?.getOrNull()
+                    if (dataFolder == null) p { +message("learning.record.demo") }
                     when {
-                        dataFolder == null -> p { +message("learning.record.demo") }
                         held != null -> p {
                             val since = held.counts.since
                             if (since == null) +message("learning.record.empty") else +message("learning.record.on", since, held.content.lastDay ?: since)
@@ -308,18 +311,20 @@ internal fun Application.learningPage(
                                 }
                             }
                         }
+                    }
 
-                        h2 {
-                            // The place of the feature, which a base that nothing records does not have (feature-guide R2).
-                            if (record != null) id = "training"
-                            +message("learning.models.heading")
-                        }
-                        p {
-                            +"${message(if (record?.learns == true) "learning.models.on" else "learning.models.none")} "
-                            a(href = TRAINING_PAGE) { +message("training.heading") }
-                        }
-                        if (record != null) learningSwitch(record.learns, administers, "/learning")
+                    h2 {
+                        // The place of the feature, which a base that nothing records does not have (feature-guide R2).
+                        if (record != null) id = "training"
+                        +message("learning.models.heading")
+                    }
+                    p {
+                        +"${message(if (record?.learns == true) "learning.models.on" else "learning.models.none")} "
+                        a(href = TRAINING_PAGE) { +message("training.heading") }
+                    }
+                    if (record != null) learningSwitch(record.learns, administers, "/learning")
 
+                    if (dataFolder != null) {
                         if (record != null && held != null && administers) {
                             h2 {
                                 id = "save-base"
@@ -391,9 +396,9 @@ internal fun Application.learningPage(
             }
         }
         get("/learning/restore") {
-            val waiting = record?.waiting ?: return@get call.seeOther("/learning")
+            val waiting = own?.waiting ?: return@get call.seeOther("/learning")
             val shown = notice.take()
-            val now: BaseContent? = runCatching { record.state().content }.getOrNull()
+            val now: BaseContent? = runCatching { own.state().content }.getOrNull()
             val viewer = call.viewer
             val typedHere = !call.noPassphraseHere()
             call.respondHtml {
@@ -434,8 +439,8 @@ internal fun Application.learningPage(
                         p {
                             +when {
                                 now != null && now.items + now.events + now.forecasts == 0L -> message("learning.restore.will.empty")
-                                !record.keepsCopies -> message("learning.restore.will.notKept")
-                                else -> message("learning.restore.will.keep", record.day())
+                                !own.keepsCopies -> message("learning.restore.will.notKept")
+                                else -> message("learning.restore.will.keep", own.day())
                             }
                         }
                         form(action = "/learning/restore/confirm", method = FormMethod.post) {
@@ -457,7 +462,7 @@ internal fun Application.learningPage(
         }
         post("/learning/save") {
             if (call.fromAnotherSite()) return@post call.respond(HttpStatusCode.Forbidden)
-            val open = record ?: return@post call.respond(HttpStatusCode.NotFound)
+            val open = own ?: return@post call.respond(HttpStatusCode.NotFound)
             // Refused without being read (encryption R4).
             if (call.noPassphraseHere()) return@post call.respond(HttpStatusCode.Forbidden)
             call.secretForm().use { form ->
@@ -485,7 +490,7 @@ internal fun Application.learningPage(
         }
         post("/learning/restore") {
             if (call.fromAnotherSite()) return@post call.respond(HttpStatusCode.Forbidden)
-            val open = record ?: return@post call.respond(HttpStatusCode.NotFound)
+            val open = own ?: return@post call.respond(HttpStatusCode.NotFound)
             val id = call.receiveParameters()["copy"].orEmpty()
             try {
                 if (open.copy(id) == null) {
@@ -502,7 +507,7 @@ internal fun Application.learningPage(
         }
         post("/learning/restore/file") {
             if (call.fromAnotherSite()) return@post call.respond(HttpStatusCode.Forbidden)
-            val open = record ?: return@post call.respond(HttpStatusCode.NotFound)
+            val open = own ?: return@post call.respond(HttpStatusCode.NotFound)
             var taken = false
             var problem: String? = null
             call.receiveMultipart(formFieldLimit = GIVEN_LIMIT + 1).forEachPart { part ->
@@ -538,7 +543,7 @@ internal fun Application.learningPage(
         }
         post("/learning/restore/open") {
             if (call.fromAnotherSite()) return@post call.respond(HttpStatusCode.Forbidden)
-            val open = record ?: return@post call.respond(HttpStatusCode.NotFound)
+            val open = own ?: return@post call.respond(HttpStatusCode.NotFound)
             // Refused without being read (encryption R4).
             if (call.noPassphraseHere()) return@post call.respond(HttpStatusCode.Forbidden)
             call.secretForm().use { form ->
@@ -554,7 +559,7 @@ internal fun Application.learningPage(
         }
         post("/learning/restore/confirm") {
             if (call.fromAnotherSite()) return@post call.respond(HttpStatusCode.Forbidden)
-            val open = record ?: return@post call.respond(HttpStatusCode.NotFound)
+            val open = own ?: return@post call.respond(HttpStatusCode.NotFound)
             if (call.receiveParameters()["confirm"].isNullOrEmpty()) return@post call.seeOther("/learning/restore")
             val said = try {
                 open.restore()?.let { done ->
@@ -576,7 +581,7 @@ internal fun Application.learningPage(
         }
         post("/learning/restore/give-up") {
             if (call.fromAnotherSite()) return@post call.respond(HttpStatusCode.Forbidden)
-            val open = record ?: return@post call.respond(HttpStatusCode.NotFound)
+            val open = own ?: return@post call.respond(HttpStatusCode.NotFound)
             if (open.waiting != null) {
                 open.giveUp()
                 notice.set(message("learning.restore.givenUp"))

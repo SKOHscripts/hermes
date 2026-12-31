@@ -15,8 +15,8 @@ a private repository, is the last that holds it, in `hermes/`: read it there (`g
 on `main`. The plan is in `docs/plan/README.md` (issue #1). The tooling of `tools/` stays in Python (standard library;
 `tools/traceability.py` also needs the site's pinned dependencies, as it reads the documents through the site
 generator); the documentation site is built by the generator of the `wip` submodule, configured by `docs-site.json`.
-One script is in Node, `tools/layout_check.mjs`, which measures the pages in a browser
-(`docs/spec/application-theme.md` R17). HERMES and Kairos form the suite:
+Two scripts are in Node, as they drive a browser: `tools/layout_check.mjs`, which measures the pages
+(`docs/spec/application-theme.md` R17), and `tools/film/film.mjs`, which makes the film (`docs/spec/film.md`). HERMES and Kairos form the suite:
 [decision 0009](docs/decisions/0009-wip-suite.md).
 
 **What it is for** (owner, 2026-12-26): HERMES makes the steering finer. It **shows what the steering person does not

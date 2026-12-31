@@ -144,7 +144,7 @@ class StoreTest {
     fun demoKeepsItsStoreInATemporaryFile() = runTest {
         val before = temporaryStores()
         val out = mutableListOf<String>()
-        val running = assertIs<Launch.Running>(launch(listOf("--demo"), mapOf("XDG_DATA_HOME" to "$dir/demo"), MemoryKeyring(), out::add, err::add) { null })
+        val running = assertIs<Launch.Running>(launch(listOf("--demo"), mapOf("XDG_DATA_HOME" to "$dir/demo"), MemoryKeyring(), out::add, err::add, invented = ::smallProject) { null })
         val created = temporaryStores() - before
         try {
             assertEquals(1, created.size)

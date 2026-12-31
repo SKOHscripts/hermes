@@ -249,13 +249,12 @@ no value of its own and nothing fetched from elsewhere.
   of rank 4 and over; under 96rem those of rank 5. A folded column is not drawn, and its value is shown in the
   main cell of the row, on a secondary line, as its name then its value, which wrap as one; the chips of a folded
   column of labels come last, on their own line, and they and the link of an action say what they are without a
-  name. Nothing a row says disappears: the page writes the value in its column and in the main cell, and the
-  stylesheet draws one of the two at every width, never both. An empty value writes no line, nor does the dash of
-  a value that a row lacks (`backlog.md` R5), nor a value that the row always says elsewhere: the tracker of a work
-  item, which its number names (`product.md` R43). The main column, a
+  name. A line under a value (R20) follows it there, after a point. Nothing a row says disappears: the page writes the
+  value in its column and in the main cell, and the stylesheet draws one of the two at every width, never both. An
+  empty value writes no line, nor does the dash of a value that a row lacks (`backlog.md` R5), nor a value that the
+  row always says elsewhere: the tracker of a work item, which its number names (`product.md` R43). The main column, a
   column of controls and the box of a row never fold: a field cannot be written twice. The widths are those of the
-  card, not of the window, so that a table in a folded panel follows its own room. The ranks of the tables
-  that fold:
+  card, not of the window, so that a table in a folded panel follows its own room. The ranks of the tables that fold:
 
   | Table | Always | Rank 2 | Rank 3 | Rank 4 | Rank 5 |
   |---|---|---|---|---|---|
@@ -264,7 +263,7 @@ no value of its own and nothing fetched from elsewhere.
   | "Themes" | name, progress, edit | open | by state | the tracker when the product has several | |
   | "Categorise" | work item, fix | score | the tracker when the product has several | author, created | |
   | "Bottlenecks" | state, median age | open, oldest age | oldest work item | | |
-  | "Stuck work items" | item, age, level | state | release, first day to leave the state | second day | |
+  | "Stuck work items" | item, age | state, level | release, first day to leave the state | second day | |
   | "Product", trackers | tracker, open | closed, next release | access, last reading | provider | |
   | "Product", waiting | item, blocked by, days | state, release | assignee | | |
   | the releases of the product | name, probable end | progress, remaining, due date | scope growth | state | trackers |
@@ -282,7 +281,7 @@ no value of its own and nothing fetched from elsewhere.
   on the right edge says that more waits there. The header of a table stays in view while its rows scroll: against
   the top of the window when the table fits its card, which the script of the page finds and marks; against the top
   of its card otherwise, and without script, the card being never taller than the window. `tools/layout_check.mjs`
-  opens every page of the navigation of the demo, and the form of a blocked work item (`backlog.md` R13), in a browser
+  opens every page of the navigation of the demo, and the form of the first blocked work item (`backlog.md` R13), in a browser
   at 360, 683, 960, 1280 and 1920 px, as the demo gives them, with the long contents above written into their tables,
   then with every menu and every form of a row opened, and fails when a page, or the card of a table that folds (R16) on
   "Work items", "Releases", "Themes", "Categorise" and "Report", scrolls sideways, a card in a closed panel being measured with its
@@ -413,8 +412,9 @@ no value of its own and nothing fetched from elsewhere.
   which is nobody's action, is an alert of its own at the top of the page (`storage.md` R29).
 - **R28.** What a page is there for is on its first screen, when it is opened on the demo in a window of 1280 by 800
   and of 960 by 1000, outside the guided tour, whose card stands above the title (`feature-guide.md` R12). On "Work
-  items", the first row of the list is wholly inside the window (`backlog.md` R1); on "To do", the explanation of how
-  the list is built is (`work-queues.md` R32). The main button of a page (R9) is inside
+  items" of one tracker, none of whose work items is blocked by a later release, the first row of the list is wholly inside the window
+  (`backlog.md` R1): those that are blocked come first, on purpose. On "To do", the title of the explanation of how
+  the list is built is (`work-queues.md` R32), under what HERMES sees and the figures. The main button of a page (R9) is inside
   the same windows: beside the title on "Synchronise" (R10); in the panel "New link" above the tables on "Links"
   (`links.md` R3); and, where it ends a form longer than the window, in a bar that stays at the bottom of the window
   while the page scrolls: "Save the settings" on "Settings", where the bar follows the form, which its button names, so
@@ -703,8 +703,8 @@ no value of its own and nothing fetched from elsewhere.
   (`ThemeTest.kt::saysWhenANoticeFailed`); what to do after it, by the tests of `providers.md` R46; each action that
   fails is read as an alert by the test of its own requirement, in its spec; the edit of a work item whose link write
   failed while the rest was written (`BacklogEditTest.kt::saysALinkThatCouldNotBeWritten`).
-- R28: on the demo, at 1280 by 800 and 960 by 1000, the first row of the list of "Work items", above its bar, the
-  explanation of the list of "To do", and the main button of "Synchronise", of "Links", by the line of its panel, and
+- R28: on the demo, at 1280 by 800 and 960 by 1000, the first row of the list of "Work items" of the app, above its bar, the
+  title of the explanation of the list of "To do", and the main button of "Synchronise", of "Links", by the line of its panel, and
   of the edit page of a work item inside the window, and the bar of "Work items" and of the edit page still inside it
   once the page is scrolled to its middle (`tools/layout_check.mjs`, pass "first screen", which names the page, the
   window and the distance when it fails, and measures the button of "Settings" when the page has one: the demo keeps
@@ -851,7 +851,8 @@ no value of its own and nothing fetched from elsewhere.
   changes size, so that its header stays against the window and the menu of a row opens over the page (R17); opens, on
   load and when the address changes, the panels that hold the element it names (R11).
 - `tools/layout_check.mjs`: a Node script on `playwright-core`, or `playwright`, and the browser of the machine
-  (`CHROME_PATH`, else the installed Chrome, else the one of the library); it takes the address of an application
+  (`CHROME_PATH`, else the installed Chrome, else the one of the library), which `tools/browser.mjs` starts for it and
+  for the film (`film.md`); it takes the address of an application
   started on the demo, finds the pages in its navigation and on its home page, opens them at the five widths,
   writes the long contents of R17 into the tables and opens the folded panels for its second pass, opens every
   other `details` element, the menus and the forms of a row, for a third pass that measures the page alone, after
@@ -1222,6 +1223,12 @@ node tools/layout_check.mjs http://127.0.0.1:8000   # R17: exit 1 when a page of
   towards the start of the line, where a page cannot scroll: it is never wider than the window less its margins,
   and the layout check lists a panel that the window cuts. Pitfall: the check of CI runs on the
   demo in English, whose words are shorter; a table that fits there may not in French.
+- **The first screen is that of one tracker** (2026-12-31, #490). R28 was written on a demo of one tracker and 12 work items. On City
+  Library, whose three trackers each have a line under the title and one on their hierarchy, the first row of "Work items"
+  is 181 px under a window of 1280 by 800, and the explanation of "To do", which now comes after two suggestions, ends 334 px under it.
+  The check measures what still holds. A shorter top for a product of several trackers would be a change of these pages.
+- **"Level" folds on a phone** (2026-12-31, #490): in "Stuck work items", the sentence under it made the table 42 px wider than its card at
+  360 px, in a column of three words. Nobody saw it before: the former demo had too little past for that sentence.
 - **A main button in a folded panel** (2026-12-25, #245, choice of the implementation): on "Links" the main
   button is "Record the link", in the panel "New link", folded when the page has links. The line that opens the
   panel is what R28 measures: the button is one press away, and an open form of four fields above every table
@@ -1299,7 +1306,7 @@ node tools/layout_check.mjs http://127.0.0.1:8000   # R17: exit 1 when a page of
 - **The tables of the report fold too** (2026-12-30, #220, R16): at 360 px the ongoing releases scrolled sideways, and
   the risk, the column to look at, was out of sight. The release and its risk stay, as the change of an indicator does.
   In a product, the figures that carry the part of each tracker fold as well: in columns, their parts took a line a word.
-  The browser check measures the cards of the report from now on, in the demo, which has one tracker.
+  The browser check measures the cards of the report from now on, in the demo, which had one tracker then.
 
 ### Open questions
 

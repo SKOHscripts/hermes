@@ -27,7 +27,8 @@ section to the site, in English, content first: its look follows the current sit
 
 - **R1.** The site has an "About" section, second in the sidebar after "Overview", with these pages:
   - **What HERMES does** (`/about/`): the problem it solves, for whom, and its features by domain, one short paragraph
-    per inventory domain, each linking to that domain's inventory page, with a link to the table of the features.
+    per inventory domain, each linking to that domain's inventory page, with a link to the table of the features. The
+    film stands under its first paragraph, and what it shows is written at the end of the page (`film.md` R9).
   - **Features** (`/about/features/`): everything HERMES can do, page by page, with what each feature needs and the
     version that brought it (`feature-guide.md` R9).
   - **Story** (`/about/story/`): where HERMES comes from, why it is rebuilt in Kotlin Multiplatform, and why it joined
@@ -39,9 +40,9 @@ section to the site, in English, content first: its look follows the current sit
     a terminal and from the applications menu, the encryption of the data (`encryption.md`), the move from the Python
     version, and how to follow the work.
 - **R2.** The home page links to the five pages under its description.
-- **R3.** The README keeps its header, its warning, its two-paragraph description and its licence; its user sections
-  become a heading, one sentence and a link each ("What HERMES does", "Features", "Story", "Roadmap", "Using HERMES");
-  "Follow the work", which is for contributors, stays as it is.
+- **R3.** The README keeps its header, the picture of the film (`film.md` R10), its warning, its two-paragraph
+  description and its licence; its user sections become a heading, one sentence and a link each ("What HERMES does",
+  "Features", "Story", "Roadmap", "Using HERMES"); "Follow the work", which is for contributors, stays as it is.
 - **R4.** The build fails (wip `docs-site.md` R16) when an "About" page links to a file that does not exist, like any page.
 - **R5.** "Using HERMES" says how to install a released version on Linux, how to update it, start it and leave it:
   - lines to paste in a terminal, from bash, zsh or fish, that name no version: they take the two files of the latest

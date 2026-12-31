@@ -55,7 +55,7 @@ class LaunchTest {
     private val env = inClear(mapOf("HERMES_DELIVERY_TRACKER_TOKEN" to TEST_TOKEN, "XDG_DATA_HOME" to createTempDirectory("hermes-data").toString(), "XDG_CONFIG_HOME" to createTempDirectory("hermes-config").toString()))
 
     private suspend fun run(vararg args: String, env: Map<String, String> = this.env) =
-        launch(args.toList(), env, MemoryKeyring(), out::add, err::add) { null }
+        launch(args.toList(), env, MemoryKeyring(), out::add, err::add, invented = ::smallProject) { null }
 
     /** skeleton R26: `hermes --help`, alone or beside anything else, prints the usage and exits 0. */
     @Test
@@ -216,6 +216,38 @@ class LaunchTest {
         assertEquals(emptyList(), err)
     }
 
+    /** demo R11: `hermes --demo` prints one line for each tracker of City Library, with its address, its project and its token, then that of the requests. */
+    @Test
+    fun printsTheTrackersOfTheDemo() = runTest {
+        val running = assertIs<Launch.Running>(launch(listOf("--demo"), env, MemoryKeyring(), out::add, err::add) { null })
+        try {
+            val address = "http://127\\.0\\.0\\.1:\\d+"
+            val lines = listOf(
+                "Demo tracker website at $address/api/v4, project city-library/website, token demo-token\\.",
+                "Demo tracker mobile at $address/api/v4, project city-library/mobile, token demo-token\\.",
+                "Demo tracker cards at $address, project city-services/cards, token demo-token\\.",
+                "Demo request tracker at $address, requests 4021 to 4038, key demo-key\\.",
+            )
+            for ((line, said) in lines.zip(out)) assertTrue(Regex(line).matches(said), said)
+            assertTrue(out[lines.size].startsWith("HERMES ${HermesBuild.VERSION} is running at http://127.0.0.1:${running.port}/"), "$out")
+            assertEquals(emptyList(), err)
+        } finally {
+            running.stop()
+        }
+    }
+
+    /** demo R11: in place of its trackers, a demo that cannot start says why, exits 2 and leaves no folder behind it. */
+    @Test
+    fun saysWhyTheDemoDidNotStart() = runTest {
+        fun folders() = Files.list(Path.of(System.getProperty("java.io.tmpdir"))).use { all -> all.map { "${it.fileName}" }.filter { it.startsWith("hermes-demo") }.toList().toSet() }
+        val before = folders()
+        val launched = launch(listOf("--demo"), env, MemoryKeyring(), out::add, err::add, invented = { throw IOException("no port is free") }) { null }
+        assertEquals(2, assertIs<Launch.Exit>(launched).code)
+        assertEquals(listOf("The invented project did not start: no port is free"), err)
+        assertEquals(emptyList(), out)
+        assertEquals(before, folders())
+    }
+
     /**
      * encryption R14: the demo asks for no passphrase and encrypts nothing, whatever the installation of the machine
      * is: it starts unlocked, serves its pages to any browser, offers no encryption, and leaves the data directory
@@ -232,7 +264,7 @@ class LaunchTest {
         val keyring = MemoryKeyring()
         for (options in listOf(listOf("--demo"), listOf("--demo", "--no-window"))) {
             out.clear()
-            val running = assertIs<Launch.Running>(launch(options, env + DISPLAY, keyring, out::add, err::add, Machine(appPath = null, window = { FakeWindow() }) { }) { null })
+            val running = assertIs<Launch.Running>(launch(options, env + DISPLAY, keyring, out::add, err::add, Machine(appPath = null, window = { FakeWindow() }) { }, invented = ::smallProject) { null })
             try {
                 assertFalse(running.locked)
                 assertTrue(out.any { it.startsWith("HERMES ${com.skohscripts.hermes.core.HermesBuild.VERSION} is running at http://127.0.0.1:${running.port}/") }, "$out")
@@ -420,7 +452,7 @@ class LaunchTest {
         var runs = true
         val launcher = Path.of("/opt/hermes/bin/hermes")
         suspend fun start(args: List<String>, appPath: Path? = launcher) = assertIs<Launch.Running>(
-            launch(args, inClear(env + DISPLAY), MemoryKeyring(), out::add, err::add, Machine(appPath, window = { FakeWindow() }, spawn = { started += it; { runs } }) { }) { null },
+            launch(args, inClear(env + DISPLAY), MemoryKeyring(), out::add, err::add, Machine(appPath, window = { FakeWindow() }, spawn = { started += it; { runs } }) { }, invented = ::smallProject) { null },
             "$err",
         )
         val button = "action=\"/demo\""
@@ -478,7 +510,7 @@ class LaunchTest {
     fun keepsADemoOutOfTheData() = runTest {
         val shown = FakeWindow()
         val data = createTempDirectory("demo-data")
-        val running = assertIs<Launch.Running>(launch(listOf("--demo"), env + DISPLAY + ("XDG_DATA_HOME" to "$data"), MemoryKeyring(), out::add, err::add, Machine(appPath = null, window = { shown }) { }) { null })
+        val running = assertIs<Launch.Running>(launch(listOf("--demo"), env + DISPLAY + ("XDG_DATA_HOME" to "$data"), MemoryKeyring(), out::add, err::add, Machine(appPath = null, window = { shown }) { }, invented = ::smallProject) { null })
         // The window folder is "hermes/window" of the folder of the demo.
         val folder = shown.folders.single().parent.parent
         try {
@@ -496,7 +528,7 @@ class LaunchTest {
     fun quitsFromTheWindow() = runTest {
         assertEquals(Permission.OWN_SETTINGS, permissionFor(HttpMethod.Post, "/quit"))
         val shown = FakeWindow()
-        suspend fun start(vararg args: String) = assertIs<Launch.Running>(launch(listOf("--demo") + args, env + DISPLAY, MemoryKeyring(), out::add, err::add, Machine(appPath = null, window = { shown }) { }) { null })
+        suspend fun start(vararg args: String) = assertIs<Launch.Running>(launch(listOf("--demo") + args, env + DISPLAY, MemoryKeyring(), out::add, err::add, Machine(appPath = null, window = { shown }) { }, invented = ::smallProject) { null })
         val window = start()
         try {
             // The window opened on the home page.
@@ -606,7 +638,7 @@ class LaunchTest {
         val profile = listOf("--profile", exampleProfile())
         val image = Path.of("/opt/hermes/bin/hermes")
         suspend fun proposed(appPath: Path?, args: List<String>): Pair<Boolean, HttpStatusCode> {
-            val running = assertIs<Launch.Running>(launch(args, env + DISPLAY, MemoryKeyring(), out::add, err::add, Machine(appPath, window = { FakeWindow() }) { }) { null })
+            val running = assertIs<Launch.Running>(launch(args, env + DISPLAY, MemoryKeyring(), out::add, err::add, Machine(appPath, window = { FakeWindow() }) { }, invented = ::smallProject) { null })
             return try {
                 HttpClient().use { client ->
                     val address = "http://127.0.0.1:${running.port}"

@@ -3,9 +3,9 @@ plugins {
     alias(libs.plugins.kotlin.multiplatform)
 }
 
-// `hermes --demo` reads the example profile from the application's resources (skeleton R14).
+// The first profile of an installation (skeleton R24) and that of `hermes --demo` (demo R1), read from the application's resources.
 val exampleProfile = tasks.register<Sync>("exampleProfile") {
-    from(rootProject.layout.projectDirectory.file("profiles/example.json")) { into("profiles") }
+    from(rootProject.layout.projectDirectory.dir("profiles")) { include("example.json", "city-library.json"); into("profiles") }
     into(layout.buildDirectory.dir("generated/exampleProfile"))
 }
 

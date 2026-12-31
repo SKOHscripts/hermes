@@ -18,7 +18,7 @@ class DemoTest {
     @Test
     fun demoServesTheDemoProjectOverHttp() = runTest {
         val out = mutableListOf<String>()
-        val running = assertIs<Launch.Running>(launch(listOf("--demo"), emptyMap(), MemoryKeyring(), out::add, {}) { null })
+        val running = assertIs<Launch.Running>(launch(listOf("--demo"), emptyMap(), MemoryKeyring(), out::add, {}, invented = ::smallProject) { null })
         try {
             assertTrue(Regex("Demo tracker at http://127\\.0\\.0\\.1:\\d+/api/v4, project example-group/example-project, token demo-token\\.").matches(out[0]), out[0])
             assertTrue(out[2].endsWith("/work-items (profile example). Press Ctrl+C to stop."), out[2])
@@ -44,7 +44,7 @@ class DemoTest {
     @Test
     fun saysNoWordOfTheExample() = runTest {
         for (options in listOf(emptyList(), listOf("--dry-run"))) {
-            val running = assertIs<Launch.Running>(launch(listOf("--demo") + options, emptyMap(), MemoryKeyring(), {}, {}) { null })
+            val running = assertIs<Launch.Running>(launch(listOf("--demo") + options, emptyMap(), MemoryKeyring(), {}, {}, invented = ::smallProject) { null })
             try {
                 HttpClient { followRedirects = false }.use { client ->
                     val address = "http://127.0.0.1:${running.port}"
@@ -68,7 +68,7 @@ class DemoTest {
     /** skeleton R19, R34: the demo starts with links whose states differ; "To do" names the request that blocks a work item; nothing is written. */
     @Test
     fun demoShowsItsLinks() = runTest {
-        val running = assertIs<Launch.Running>(launch(listOf("--demo"), emptyMap(), MemoryKeyring(), {}, {}) { null })
+        val running = assertIs<Launch.Running>(launch(listOf("--demo"), emptyMap(), MemoryKeyring(), {}, {}, invented = ::smallProject) { null })
         try {
             HttpClient().use { client ->
                 val address = "http://127.0.0.1:${running.port}"
@@ -91,7 +91,7 @@ class DemoTest {
     @Test
     fun demoSynchronisesALink() = runTest {
         val out = mutableListOf<String>()
-        val running = assertIs<Launch.Running>(launch(listOf("--demo"), emptyMap(), MemoryKeyring(), out::add, {}) { null })
+        val running = assertIs<Launch.Running>(launch(listOf("--demo"), emptyMap(), MemoryKeyring(), out::add, {}, invented = ::smallProject) { null })
         try {
             assertTrue(Regex("Demo request tracker at http://127\\.0\\.0\\.1:\\d+, requests 4021 to 4031, key demo-key\\.").matches(out[1]), out[1])
             HttpClient().use { client ->

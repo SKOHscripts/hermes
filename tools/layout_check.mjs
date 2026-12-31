@@ -30,21 +30,21 @@
 // others measure the pages without a card of the tour.
 // Exit status 1 when it lists one, 2 when it cannot run.
 //
-// It needs `playwright-core`, which `npm ci --prefix tools` installs at the version and the checksum of
-// tools/package-lock.json (or `playwright` where Node finds it, NODE_PATH included), and a browser: the one
-// CHROME_PATH names, else the Chrome of the machine, else the browser that the library installed.
-import { createRequire } from "node:module";
+// It needs `npm ci --prefix tools` and a browser (tools/browser.mjs).
+import { launch } from "./browser.mjs";
 
 const WIDTHS = [360, 683, 960, 1280, 1920];
 const HEIGHT = 900;
 // The pages whose tables fold their columns: their card must not scroll either.
 const FOLDING = ["/work-items", "/milestones", "/themes", "/categorisation", "/report"];
-// The form of a work item of the demo that another blocks: its card "Blocked by" has a box (docs/spec/backlog.md R13).
-const BLOCKED = "/work-items/9/edit";
+// The work items of the demo that others block: the form of the first one is measured, whose card "Blocked by" has a box (docs/spec/backlog.md R13).
+const BLOCKED = "/work-items?label=state%3A%3Ablocked";
+// "Work items" on one tracker, where no work item is blocked by a later release: these come first (R28).
+const LIST = "/work-items?tracker=mobile";
 // The windows of the first screen (R28): a laptop, and half of a wide screen.
 const WINDOWS = [[1280, 800], [960, 1000]];
-// The pages whose rows open their forms in a menu (R13).
-const ROW_MENUS = ["/milestones", "/themes", "/links"];
+// The pages whose rows open their forms in a menu (R13); that of the themes on one tracker, as a theme of several is changed in each.
+const ROW_MENUS = ["/milestones", "/themes?tracker=website", "/links"];
 // The widths of the guided tour, its steps on the demo, which has them all, and its card (feature-guide R12).
 const TOUR_WIDTHS = [360, 1280];
 const TOUR = ["/work-items", "/to-do", "/milestones", "/links", "/sync", "/report", "/features"];
@@ -53,34 +53,6 @@ const CARD = 'main > section[aria-labelledby="tour"]:first-of-type';
 const base = (process.argv[2] || "").replace(/\/$/, "");
 if (!/^https?:\/\//.test(base)) {
   console.error("usage: node tools/layout_check.mjs <address of an application started on the demo>");
-  process.exit(2);
-}
-
-function library() {
-  const require = createRequire(import.meta.url);
-  for (const name of ["playwright-core", "playwright"]) {
-    try {
-      return require(name).chromium;
-    } catch (error) {
-      if (error.code !== "MODULE_NOT_FOUND") throw error;
-    }
-  }
-  console.error("layout check: playwright-core is not installed (npm ci --prefix tools)");
-  process.exit(2);
-}
-
-async function launch(chromium) {
-  const args = ["--no-proxy-server"]; // the application is on this machine
-  const ways = process.env.CHROME_PATH ? [{ executablePath: process.env.CHROME_PATH }] : [{ channel: "chrome" }, {}];
-  let last;
-  for (const way of ways) {
-    try {
-      return await chromium.launch({ args, ...way });
-    } catch (error) {
-      last = error;
-    }
-  }
-  console.error(`layout check: no browser to start: ${last.message.split("\n")[0]}`);
   process.exit(2);
 }
 
@@ -254,17 +226,23 @@ async function navigation(page) {
   return [...found].sort();
 }
 
-const browser = await launch(library());
+const browser = await launch("layout check");
 const failures = [];
 let worst = 0;
 let checks = 0;
 try {
   const first = await browser.newPage({ viewport: { width: 1280, height: HEIGHT } });
-  const paths = [...await navigation(first), BLOCKED];
+  const paths = await navigation(first);
+  await first.goto(base + BLOCKED, { waitUntil: "load" });
+  const blocked = await first.evaluate(() => {
+    const link = document.querySelector('.table-card a[href*="/edit"]');
+    return link ? new URL(link.href).pathname : null;
+  });
+  if (blocked) paths.push(blocked);
   // The page of a release is under no menu: the first one that "Releases" names.
   await first.goto(`${base}/milestones`, { waitUntil: "load" });
   paths.push(await first.locator('a[href^="/milestones/"]').first().getAttribute("href"));
-  await first.goto(base + BLOCKED, { waitUntil: "load" });
+  if (blocked) await first.goto(base + blocked, { waitUntil: "load" });
   const boxes = await first.locator('input[name="blockedBy"]').count();
   await first.close();
   const lost = FOLDING.filter((path) => !paths.includes(path));
@@ -317,17 +295,17 @@ try {
       if (distance === null && !optional) failures.push(`first screen, ${path} at ${window}: ${what} is not on the page`);
       else if (distance > 0) failures.push(`first screen, ${path} at ${window}: ${what} is ${distance} px outside the window`);
     };
-    await page.goto(`${base}/work-items`, { waitUntil: "load" });
+    await page.goto(base + LIST, { waitUntil: "load" });
     await settled(page);
-    await seen("/work-items", "the first row of the list", () => page.evaluate(outside, ['form[action="/work-items/bulk"] tbody tr', ".stay"]));
+    await seen(LIST, "the first row of the list", () => page.evaluate(outside, ['form[action^="/work-items/"] tbody tr', ".stay"]));
     const edit = await page.evaluate(() => {
-      const link = document.querySelector('.table-card a[href$="/edit"]');
+      const link = document.querySelector('.table-card a[href*="/edit"]');
       return link ? new URL(link.href).pathname : null;
     });
     await page.goto(`${base}/to-do`, { waitUntil: "load" });
     await settled(page);
-    // The first bulleted list of the copied block holds the rules: it ends the explanation, above the first queue.
-    await seen("/to-do", "how the list is built", () => page.evaluate(outside, ["#plan-copy > ul", null]));
+    // The first bulleted list of the copied block holds the rules, under the title of the explanation.
+    await seen("/to-do", "how the list is built", () => page.evaluate(outside, ["#plan-copy > :has(+ ul)", null]));
     // The demo keeps its profile in no file: its "Settings" has no form to save, and no main button.
     for (const [path, optional] of [["/sync", false], ["/links", false], [edit, false], ["/settings", true]]) {
       if (path === null) {

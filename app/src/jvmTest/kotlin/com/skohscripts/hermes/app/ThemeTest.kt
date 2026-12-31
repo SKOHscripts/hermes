@@ -107,7 +107,7 @@ class ThemeTest {
     fun everyPageLoadsTheTheme() = runTest {
         val err = mutableListOf<String>()
         val env = mapOf("XDG_DATA_HOME" to createTempDirectory("theme-data").toString())
-        val running = assertIs<Launch.Running>(launch(listOf("--demo"), env, MemoryKeyring(), {}, err::add, Machine(appPath = null) { }) { null })
+        val running = assertIs<Launch.Running>(launch(listOf("--demo"), env, MemoryKeyring(), {}, err::add, Machine(appPath = null) { }, invented = ::smallProject) { null })
         try {
             HttpClient().use { client ->
                 val address = "http://127.0.0.1:${running.port}"
@@ -146,7 +146,7 @@ class ThemeTest {
 
         val err = mutableListOf<String>()
         val env = mapOf("XDG_DATA_HOME" to createTempDirectory("theme-roles").toString())
-        val running = assertIs<Launch.Running>(launch(listOf("--demo"), env, MemoryKeyring(), {}, err::add, Machine(appPath = null) { }) { null })
+        val running = assertIs<Launch.Running>(launch(listOf("--demo"), env, MemoryKeyring(), {}, err::add, Machine(appPath = null) { }, invented = ::smallProject) { null })
         try {
             HttpClient().use { client ->
                 val address = "http://127.0.0.1:${running.port}"
@@ -202,7 +202,7 @@ class ThemeTest {
     fun mutesTheProjectLine() = runTest {
         val err = mutableListOf<String>()
         val env = mapOf("XDG_DATA_HOME" to createTempDirectory("theme-line").toString())
-        val running = assertIs<Launch.Running>(launch(listOf("--demo"), env, MemoryKeyring(), {}, err::add, Machine(appPath = null) { }) { null })
+        val running = assertIs<Launch.Running>(launch(listOf("--demo"), env, MemoryKeyring(), {}, err::add, Machine(appPath = null) { }, invented = ::smallProject) { null })
         try {
             HttpClient().use { client ->
                 val without = setOf("/settings", "/roles", "/learning")
@@ -224,7 +224,7 @@ class ThemeTest {
     fun showsTheTitleOfAPage() = runTest {
         val err = mutableListOf<String>()
         val env = mapOf("XDG_DATA_HOME" to createTempDirectory("theme-title").toString())
-        val running = assertIs<Launch.Running>(launch(listOf("--demo"), env, MemoryKeyring(), {}, err::add, Machine(appPath = null) { }) { null })
+        val running = assertIs<Launch.Running>(launch(listOf("--demo"), env, MemoryKeyring(), {}, err::add, Machine(appPath = null) { }, invented = ::smallProject) { null })
         try {
             HttpClient().use { client ->
                 val refreshes = setOf("/to-do", "/work-items", "/milestones")
@@ -259,7 +259,7 @@ class ThemeTest {
     fun showsFiltersOnOneLine() = runTest {
         val err = mutableListOf<String>()
         val env = mapOf("XDG_DATA_HOME" to createTempDirectory("theme-filters").toString())
-        val running = assertIs<Launch.Running>(launch(listOf("--demo"), env, MemoryKeyring(), {}, err::add, Machine(appPath = null) { }) { null })
+        val running = assertIs<Launch.Running>(launch(listOf("--demo"), env, MemoryKeyring(), {}, err::add, Machine(appPath = null) { }, invented = ::smallProject) { null })
         try {
             HttpClient().use { client ->
                 val html = flat(client.get("http://127.0.0.1:${running.port}/work-items?state=open").bodyAsText())
@@ -328,13 +328,13 @@ class ThemeTest {
     fun showsOneMainButtonAtMost() = runTest {
         val err = mutableListOf<String>()
         val env = mapOf("XDG_DATA_HOME" to createTempDirectory("theme-buttons").toString())
-        val running = assertIs<Launch.Running>(launch(listOf("--demo"), env, MemoryKeyring(), {}, err::add, Machine(appPath = null) { }) { null })
+        val running = assertIs<Launch.Running>(launch(listOf("--demo"), env, MemoryKeyring(), {}, err::add, Machine(appPath = null) { }, invented = ::smallProject) { null })
         fun main(html: String) = Regex("<button[^>]* class=\"$MAIN_BUTTON\"[^>]*>(.*?)</button>").findAll(html).map { it.groupValues[1] }.toList()
         try {
             HttpClient { followRedirects = false }.use { client ->
                 val address = "http://127.0.0.1:${running.port}"
                 val expected = mapOf(
-                    "/to-do" to "Copy for the team", "/release-notes" to "Create the draft", "/links" to "Record the link", "/sync" to "Synchronise everything",
+                    "/to-do" to "Copy for the team", "/release-notes" to "Create the draft", "/links" to "Record the link", "/learning" to "Turn learning on", "/sync" to "Synchronise everything",
                     "/roles" to "Save the role", "/login" to "Create the administrator", "/work-items/5/edit" to "Save",
                 )
                 for (page in PAGES.map { it.first } + listOf("/login", "/sync/preview", "/themes/connector", "/work-items/5/edit", "/links/import")) {
@@ -470,7 +470,7 @@ class ThemeTest {
     @Test
     fun wrapsEveryPageInItsLandmarks() = runTest {
         val env = mapOf("XDG_DATA_HOME" to createTempDirectory("theme-data").toString())
-        val running = assertIs<Launch.Running>(launch(listOf("--demo"), env, MemoryKeyring(), {}, {}, Machine(appPath = null) { }) { null })
+        val running = assertIs<Launch.Running>(launch(listOf("--demo"), env, MemoryKeyring(), {}, {}, Machine(appPath = null) { }, invented = ::smallProject) { null })
         try {
             HttpClient().config { followRedirects = false }.use { client ->
                 val address = "http://127.0.0.1:${running.port}"

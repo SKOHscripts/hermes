@@ -6,8 +6,9 @@ Everything HERMES can do, page by page, to read before you install it. The appli
 A feature may need more than a project that HERMES reads, on GitLab or on GitHub. Its line says it after "Needs:", where
 
 - `dependencies`, for example, is a key of the profile, the file that describes your project to HERMES. The
-  [example](../../profiles/example.json), which `hermes --demo` runs on, has all those that follow "Needs:". You change
-  the profile on the page "Settings";
+  [example](../../profiles/example.json) has all those that follow "Needs:", and so has
+  [that of three trackers](../../profiles/city-library.json), which `hermes --demo` runs on. You change the profile on
+  the page "Settings";
 - a tracker that HERMES may write to is a project of GitLab or a repository of GitHub, with a token that may write.
   When the profile lists it in `product`, it has the access `write` there. HERMES only reads a repository of GitHub
   that is not listed so ([how](use.md#write-to-github));
@@ -37,7 +38,7 @@ passwords, a role also needs the right that goes with a feature.
 
 - **See what HERMES points out** (since 1.2.0): A work item that holds many others, a plan that contradicts itself: the fact, what it changes, and what to do.
 - **See which release will be late** (since 1.4.0): A release with less than one chance in two to hold its date: the fewest work items to move, or the date to give it.\
-  Needs: your own project (not the demo), the record of the history (on by default).
+  Needs: the record of the history (on by default).
 - **See where the work is going** (since 1.5.0): The open work that grows, the pace that drops, what will not be done, a theme that rises or takes longer: the figures, and what to do.
 - **Follow a suggestion, or put it aside** (since 1.2.0): A button opens the form that makes the change, filled in; "Put aside" hides it for a while, with your reason.
 - **See what came of the suggestions** (since 1.5.0): For each suggestion you followed or put aside, what HERMES said that day, then what happened; and how often what was hoped for came.
@@ -55,7 +56,7 @@ passwords, a role also needs the right that goes with a feature.
 - **See where the work waits**: The pace of the team, the days that a work item takes, and those that have been stuck the longest.
 - **See that a work item is stuck** (since 1.5.0): Its days in its state beside the other stays there: by which day 9 in 10 are over, and whether it is unusually long.
 - **See what will probably not end soon** (since 1.5.0): The day before which a work item will probably not be closed, and first those that have the best chance to be, within six months.\
-  Needs: your own project (not the demo), the record of the history (on by default).
+  Needs: the record of the history (on by default).
 - **See what each blocked item waits for**: What still holds each blocked work item, and those that nothing holds any more.\
   Needs: `dependencies.headings`.
 - **Find the stale and incomplete items**: The open work items without release, assignee or label, and those that nobody has touched for a while.
@@ -69,7 +70,7 @@ passwords, a role also needs the right that goes with a feature.
 - **Give the work items what they lack**: Choose the missing labels in a list, one work item after the other: HERMES writes them in the tracker.\
   Needs: a tracker that HERMES may write to, `categorisation`.
 - **Sort many work items at once** (since 1.5.0): HERMES suggests the missing type or theme from the words of those already sorted, and how often it was right here. You apply, or refuse.\
-  Needs: your own project (not the demo), a tracker that HERMES may write to, `categorisation`, the record of the history (on by default).
+  Needs: a tracker that HERMES may write to, `categorisation`, the record of the history (on by default).
 
 ## Themes
 
@@ -155,7 +156,7 @@ passwords, a role also needs the right that goes with a feature.
 ## Load
 
 - **See whether the assigned work fits** (since 1.5.0): For each person, the work that remains and the days they have in the next weeks, then what could wait. No ranking.\
-  Needs: your own project (not the demo), the record of the history (on by default), `learning.load`.
+  Needs: the record of the history (on by default), `learning.load`.
 
 ## Settings
 
@@ -184,15 +185,15 @@ passwords, a role also needs the right that goes with a feature.
 ## Learning
 
 - **See what is kept of the history**: What HERMES notes about your work items at each refresh, on this machine only.\
-  Needs: your own project (not the demo), the record of the history (on by default).
+  Needs: the record of the history (on by default).
 - **Save the base to a file, restore it**: A copy of the history that HERMES keeps, to put elsewhere or to take to another machine.\
   Needs: your own project (not the demo), the record of the history (on by default).
 - **Learn from your past releases** (since 1.4.0): What a release will probably still gain, and when a work item will leave its state. One click turns it on, nothing leaves your machine.\
-  Needs: your own project (not the demo), the record of the history (on by default).
+  Needs: the record of the history (on by default).
 - **Choose what the dates learn from** (since 1.4.0): The projects whose past corrects your dates, what a change does to your open releases, and which ones help, harm or learn alone.\
-  Needs: your own project (not the demo), the record of the history (on by default).
+  Needs: the record of the history (on by default).
 - **See what your texts taught HERMES** (since 1.6.0): How many more good values HERMES suggests once it has read your titles, descriptions, comments and links, and what it read.\
-  Needs: your own project (not the demo), `categorisation`, the record of the history (on by default).
+  Needs: `categorisation`, the record of the history (on by default).
 - **Forget what was learned**: Deletes the history that HERMES keeps, with its copies; your project and your settings stay as they are.\
   Needs: your own project (not the demo).
 

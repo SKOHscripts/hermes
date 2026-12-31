@@ -118,7 +118,7 @@ once, and stops from its window.
 - **R19.** The demo so opened is a second program, the launcher of the image with `--demo` alone: it takes the first
   free port (`skeleton.md` R10) and stops when its window closes (R4). One is open at a time for a HERMES, a restart of
   it included (R13). It stays when the first stops. Every demo, this one or one started from a terminal, keeps its
-  store, what its window writes and the profile of a browser in one temporary folder of its own, deleted when it stops:
+  store, its learning base, what its window writes and the profile of a browser in one temporary folder of its own, deleted when it stops:
   it takes no lock (R3), reads no setting and no profile file, asks nothing of the keyring and offers no entry of the
   menu (R5), so the first installation is as it was. A demo that fails to start writes its trace (R6) outside the data
   folder too.
@@ -196,7 +196,7 @@ once, and stops from its window.
   started, which proposes to update it.
 - **A demo whose window cannot open** shows in a browser (R2), which does not stop it: "Quit" does.
 - **A demo that was killed** leaves its temporary folder, which the system clears with its other temporary files.
-- **The demo beside HERMES** opens in the language of the example profile, English, whatever the language of the first.
+- **The demo beside HERMES** opens in the language of its profile, English, whatever the language of the first (`demo.md` R20).
 
 ### Non-functional requirements
 
@@ -395,7 +395,8 @@ window keeps), `browser/` (the profile of the browser of R2), `start-failure.txt
 - **No delay before the window** (DSK-08): the server listens when the launch returns.
 - **Pitfall**: a client of Ktor made from another one with `config`, as each connector makes its own, keeps the engine
   of the first open after its `close`. `Outbound.close` ends the engine itself; without it each restart left a selector
-  and its sockets behind (R13).
+  and its sockets behind (R13). Each start has an `Outbound` of its own, a demo
+  too (2026-12-31, #490): one that they shared was closed by the first that stopped.
 - **Pitfall**: the engine takes the name of the window class from an internal class of JavaFX,
   `com.sun.glass.ui.Application`; the check of the image in CI reads the class of the window.
 - **Pitfall**: GNOME looks for the program of an entry before it reads the codes of its command, so it finds none when the

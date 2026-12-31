@@ -58,14 +58,14 @@ private fun withLearning(json: JsonObject, on: Boolean): JsonObject {
     return JsonObject(if (learning.isEmpty() && "learning" !in json) json else json + ("learning" to JsonObject(learning)))
 }
 
-/** `POST /learning/switch` (machine-learning R1): kept in the profile [file] and in use at once, in the [record] of the installation, `null` when nothing is recorded. */
+/** `POST /learning/switch` (machine-learning R1): kept in the profile [file], `null` in a demo, and in use at once, in the [record] of the installation, `null` when nothing is recorded. */
 internal fun Application.learningSwitch(record: Record?, file: Path?, notice: Notice) = routing {
     post(LEARNING_SWITCH) {
         if (call.fromAnotherSite()) return@post call.respond(HttpStatusCode.Forbidden)
-        if (record == null || file == null) return@post call.respond(HttpStatusCode.NotFound)
+        if (record == null) return@post call.respond(HttpStatusCode.NotFound)
         val sent = call.receiveParameters()
         val on = sent["on"] == "yes"
-        val failed = withContext(Dispatchers.IO) { changeProfile(file) { json, _ -> withLearning(json, on) } }
+        val failed = file?.let { withContext(Dispatchers.IO) { changeProfile(it) { json, _ -> withLearning(json, on) } } }
         if (failed == null) withTimeoutOrNull(WAITS_MILLIS) { record.learn(on)?.join() }
         notice.set(failed ?: Said(message(if (on) "learning.switch.turnedOn" else "learning.switch.turnedOff"), false))
         call.seeOther("${if (sent["from"] == TRAINING_PAGE) TRAINING_PAGE else "/learning"}#switch")

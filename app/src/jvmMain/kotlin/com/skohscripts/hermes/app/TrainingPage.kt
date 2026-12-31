@@ -140,7 +140,7 @@ private fun selectionOf(sent: Parameters, saved: Selection): Selection {
 
 /**
  * The page "Training" (machine-learning § The training page): what the models learn from (R67) and what each project brings to the
- * dates (R68), for the [trackers] that a record follows. The selection is saved in the profile [file], `null` in a demo.
+ * dates (R68), for the [trackers] that a record follows. The selection is saved in the profile [file]; a demo has none, and keeps it until it stops.
  */
 internal fun Application.trainingPage(trackers: List<Reached>, store: LocalStore, file: Path?, notice: Notice, today: () -> String = { "${LocalDate.now()}" }) {
     val profile = trackers.first().profile
@@ -150,7 +150,6 @@ internal fun Application.trainingPage(trackers: List<Reached>, store: LocalStore
 
     /** Why nothing is learned here, `null` when something is. */
     fun why(): String? = when {
-        file == null -> message("learning.record.demo")
         profile.learning?.record == false -> message("learning.record.off")
         trackers.all { it.record == null } -> message("learning.record.notOpen")
         learning().isEmpty() -> message("training.excluded")
@@ -189,12 +188,12 @@ internal fun Application.trainingPage(trackers: List<Reached>, store: LocalStore
 
     /** Saves in the profile what [change] makes of its selection, and has it serve at once; what the notice says. */
     suspend fun save(change: (Selection) -> Selection): Said = withContext(Dispatchers.IO) {
-        var next = Selection()
-        changeProfile(file!!) { json, product ->
+        val record = learning().first().record!!
+        var next = change(record.selection)
+        if (file != null) changeProfile(file) { json, product ->
             next = change(product.trackers.first().learning.selection())
             withSelection(json, next)
         }?.let { return@withContext it }
-        val record = learning().first().record!!
         val changed = next != record.selection
         record.select(next)
         record.selectionSaved()
