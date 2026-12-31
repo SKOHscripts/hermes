@@ -24,7 +24,8 @@ async function prepare(given, logoSource) {
   await Promise.all(["500 40px Inter", "650 60px Inter", "700 60px Mono"].map((font) => document.fonts.load(font)));
   logo = await picture(logoSource, "image/svg+xml");
   for (const view of Object.values(film.views)) view.image = await picture(view.picture, "image/png");
-  cards = film.shots.map((shot) => {
+  cards = [];
+  for (const shot of film.shots) {
     const page = film.views[shot.view], from = time(shot.at);
     // The camera on a text of the page, which starts at the left of the frame; without one, on the top of the page.
     const on = ({ on, zoom, up = 0 }) => {
@@ -32,13 +33,16 @@ async function prepare(given, logoSource) {
       return { x: box.x - 28 + FRAME.w / zoom / 2, y: box.y + box.h / 2 + up, z: zoom };
     };
     const path = shot.camera.map((it) => [time(it.at), on(it)]);
+    const marks = (shot.marks ?? []).map((it) => [time(it.at), page.places[it.on].lines]);
+    if (shot.stay) { // the page of the shot before, under another sentence
+      cards.at(-1).path.push(...path);
+      cards.at(-1).marks.push(...marks);
+      continue;
+    }
     if (shot.camera[0].at > shot.at) path.unshift([from, { x: page.width / 2, y: 0, z: FRAME.w / page.width }]);
-    return {
-      page, from, path,
-      marks: (shot.marks ?? []).map((it) => [time(it.at), page.places[it.on].lines]),
-      ticks: shot.ticks ? film.out.map((n, i) => [time(shot.ticks.at + i * shot.ticks.every), page.places[`out${n}`].box]) : [],
-    };
-  });
+    const ticks = shot.ticks ? film.out.map((n, i) => [time(shot.ticks.at + i * shot.ticks.every), page.places[`out${n}`].box]) : [];
+    cards.push({ page, from, path, marks, ticks });
+  }
   const said = film.shots.filter((shot) => shot.say);
   captions = said.map((shot, i) => [time(shot.at), time(said[i + 1]?.at ?? film.closing.at), shot.say]);
 }

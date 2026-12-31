@@ -24,10 +24,10 @@ film does, with the pages of HERMES themselves, and a person makes it again with
 
 ### Requirements
 
-- **R1.** The film lasts 65 s at most, in 1920 × 1080 at 30 images a second. It is an MP4 file that browsers and GitHub
-  play (H.264 with 4:2:0 colours, AAC sound), whose playing starts before its end is loaded, of 8 MB at most: GitHub
+- **R1.** The film lasts 75 s at most, in 1920 × 1080 at 30 images a second. It is an MP4 file that browsers and GitHub
+  play (H.264 with 4:2:0 colours, AAC sound), whose playing starts before its end is loaded, of 9 MB at most: GitHub
   takes 10 MB on a free plan.
-- **R2.** It has seven parts, in this order. Each one has its sentence, and shows what the sentence says on a page of
+- **R2.** It has nine parts, in this order. Each one has its sentence, and shows what the sentence says on a page of
   HERMES. The film is in English.
 
   | From | Page | Sentence | What is marked on the page |
@@ -36,9 +36,11 @@ film does, with the pages of HERMES themselves, and a person makes it again with
   | 2.5 s | Today | "HERMES helps you steer it" | by how much a cautious date went later |
   | 7.7 s | What HERMES sees | "It shows what nobody asked about, with the figures" | the chance of a release, then a work done twice |
   | 20.1 s | To do | "What comes next, in order, and why" | the work items that the first one unblocks |
-  | 26.3 s | A release, then its "What if" | "By when, really?", then "And without these five?" | its chance to be on time; the work items that HERMES says to take out, ticked one by one; its chance without them |
-  | 49.1 s | Links | "Each request, followed to the work that answers it" | a request resolved whose work is open |
-  | 57.3 s | None | "Free software, on your machine" | the logo, `github.com/SKOHscripts/hermes`, "Filmed on its demo: the City Library is invented" |
+  | 26.3 s | A release | "By when, really?" | its chance to be on time |
+  | 34.6 s | The same page, lower | "Machine learning, trained on your past releases" | its chance at the pace of the team, then its chance with what past releases really took |
+  | 44.9 s | Its "What if" | "And without these five?" | the work items that HERMES says to take out, ticked one by one; its chance without them |
+  | 59.4 s | Links | "Each request, followed to the work that answers it" | a request resolved whose work is open |
+  | 67.7 s | None | "Free software, on your machine" | the logo, `github.com/SKOHscripts/hermes`, "Filmed on its demo: the City Library is invented" |
 
 - **R3.** The film is understood without sound: everything it says is written. A person has the time to read it: each
   part lasts long enough for its sentence and what is marked, at 17 characters a second, with one second more each time
@@ -46,7 +48,8 @@ film does, with the pages of HERMES themselves, and a person makes it again with
 - **R4.** It is read in a small player: the sentences are 62 px high at least on the image of 1920 px, and a page is
   shown at 1.9 times its size at least when something is marked on it.
 - **R5.** The pages are those of the demo (`demo.md`), as HERMES shows them: the film enlarges them and marks them, and
-  changes no word and no figure. "without these five" says the number of work items of the page.
+  changes no word and no figure. "without these five" says the number of work items of the page. The part on machine
+  learning is shown only when what it learned lowers the chance of the release: both chances are those of the page.
 - **R6.** One command makes the film from a demo that runs, in under 3 minutes on 4 cores, whatever the day. Two makings
   on the same demo show the same thing at the same times.
 - **R7.** When a page no longer holds what a part shows, or when a part became too short to be read (R3), the command
@@ -57,14 +60,15 @@ film does, with the pages of HERMES themselves, and a person makes it again with
   fades out over the last 2.6 s. The repository keeps the file used, its address, its licence, the day it was read, and
   its checksum.
 - **R9.** The page "What HERMES does" of the site shows the film under its first paragraph: a picture until the person
-  presses play, the controls of the browser, and the text of the seven parts under it. Nothing plays by itself.
+  presses play, the controls of the browser, and the text of the nine parts under it. Nothing plays by itself.
 - **R10.** The README shows that picture under its warning. It leads to the page of the site, since a README shows no
   video that it holds.
 
 ### Business rules and data
 
-- A bar lasts 2.069 s (116 beats a minute), and bar 0 starts at 1.464 s: the times of R2 are bars 0.5, 3, 9, 12, 23 and
-  27, and the film ends at bar 30.5 (64.6 s). "What if" comes at bar 16 (34.6 s) and its answer at bar 19 (40.8 s).
+- A bar lasts 2.069 s (116 beats a minute), and bar 0 starts at 1.464 s: the times of R2 are bars 0.5, 3, 9, 12, 16,
+  21, 28 and 32, and the film ends at bar 35.5 (74.9 s). The answer of "What if" comes at bar 24 (51.1 s).
+- From its second part on, the music goes by phrases of 8 bars: "By when, really?" and "Links" each start one.
 - The second part of the music comes at its bar 8. To bring it at bar 12 of the film, bars 1 and 2 are played twice, then
   bars 5 and 6: each half of the beginning repeats one bar, to the sample.
 - The picture of R9 and R10 is the image of the film at 12 s: a release with a chance of about 30 %, marked, under "It
@@ -79,7 +83,8 @@ film does, with the pages of HERMES themselves, and a person makes it again with
 - A page answers with an error, or lacks what a part shows: R7.
 - The music is absent or its checksum differs: the command says so and writes nothing.
 - `ffmpeg` is absent: the command names it and writes nothing.
-- The film is over 8 MB: the command says its size, keeps it in the temporary folder of the machine, whose address it
+- The past releases no longer lower the chance of the release (R5): the command gives both chances and writes nothing.
+- The film is over 9 MB: the command says its size, keeps it in the temporary folder of the machine, whose address it
   gives, leaves the former one, and ends in error. Its picture is over 200 kB: it says so and writes nothing.
 
 ### Non-functional requirements
@@ -94,7 +99,7 @@ film does, with the pages of HERMES themselves, and a person makes it again with
 
 - R1: the film of the repository has the length, the weight, the image size and the order of its parts that R1 says, read
   in the file itself (`tools/test_film.py::FilmTest.test_film`, with the film).
-- R1, R3, R4: the script asks for 65 s at most, for sentences of 62 px, for no mark on a page enlarged less than 1.9
+- R1, R3, R4: the script asks for 75 s at most, for sentences of 62 px, for no mark on a page enlarged less than 1.9
   times, and for an end that can be read (`tools/test_film.py::FilmTest.test_length_and_sizes`); `film.mjs --check`
   measures the time of the other parts, with the texts of the pages.
 - R2: the sentences of the script and their times are those of the table of R2
@@ -132,15 +137,16 @@ marked or ticked, all in bars of the music. `film.mjs` opens the pages of a runn
    notes their rectangles line by line, measures the reading time of R3, and takes one picture of the page at 2.5 times
    its size. `--check` ends before the pictures.
 2. **Draw**: `stage.js` draws an image for a time given in seconds, on a canvas: the page under a camera, the marks,
-   the sentence. Nothing in it reads the clock, so each core draws its share of the 1,937 images in any order.
+   the sentence. Nothing in it reads the clock, so each core draws its share of the 2,247 images in any order.
 3. **Encode**: `ffmpeg` joins the images and the music.
 
 The colours come from `wip/theme/tokens.json`, the fonts from `wip/tools/suite/fonts/`, the logo from `assets/logo.svg`.
 
-Trials made on 2026-12-31 outside the repository, on the demo of #490: 65 s of film in 54 s on 4 cores, 7.4 MB. The
-scenes were found on three start days (2026-12-31, 2027-08-17, 2028-02-28), where only the figures change. At the two
-places where the music goes back, the sound jumps no more than at its other bars. The command of the repository then gave
-the film that the owner approved: their images, compared twice a second, are alike at 0.9998 (SSIM).
+Measured on 2026-12-31, on the demo of #490: 74.9 s of film in 63 s on 4 cores, 8.0 MB. The scenes were found on three
+start days (2026-12-31, 2027-08-17, 2028-02-28), where only the figures change: the chance of the release is 100 % at
+the pace of the team on the three, and 40 %, 34 % and 36 % with what past releases took. At the two
+places where the music goes back, the sound jumps no more than at its other bars. The command of the repository
+gave the film of 65 s that the owner approved first: their images, compared twice a second, are alike at 0.9998 (SSIM).
 
 ### Data model and migrations
 
@@ -151,9 +157,10 @@ None: the film touches neither the store nor the profile.
 - `node tools/film/film.mjs <address of a demo> [--check]`: writes `docs/about/film.mp4`, `docs/about/film.jpg` and
   `docs/about/film-play.jpg`, the picture with the sign of a player, or only looks at the pages. Exit 0 when done, 1 on
   an error of § Errors, 2 on a wrong use, or without a browser.
-- `tools/film/script.json`: `music` (the first bar in seconds, the beats a minute, the bars played again, each as the bar
-  where it ends and the bar where it goes back), `opening`, `shots`, `closing`, `end`, all in bars, and `poster`, in
-  seconds. `{count}` in a sentence is the number of work items that HERMES says to take out.
+- `tools/film/script.json`: `music` (the first bar in seconds, the beats a minute, the bars played again, each as the
+  bar where it ends and the bar where it goes back), `opening`, `shots`, `closing`, `end`, all in bars, and `poster`, in
+  seconds. A shot with `stay` keeps the page of the one before, under another sentence. `{count}` in a sentence is the
+  number of work items that HERMES says to take out.
 - `tools/browser.mjs`: `launch(script)` starts the browser for the scripts of `tools/`.
 - `tools/film/spring-on-the-horizon.mp3`: 3.7 MB, as downloaded.
 - `tools/film/MUSIC.md`: title, author, address, licence, day, SHA-256.
@@ -186,7 +193,14 @@ None: the film touches neither the store nor the profile.
 - **Pages 900 px wide**: at 1280 px, the text of a page is under 20 px high on the image, and closer shots cut the
   sentences on the right.
 - **Longer than the 45 s of #386** (2026-12-31): the owner found the parts of the first trial too fast to be read. Each
-  shot has about 2 s more, which gives 65 s. The order is that of #386.
+  shot has about 2 s more, which gave 65 s. The part on machine learning adds 10 s. The order is that of #386.
+- **A part says "machine learning"** (owner, 2026-12-31: the film must make it understood). It shows what it changes, on
+  the page of the release: the same chance twice, at the pace of the team, then with what past releases really took. It
+  answers "By when, really?", where the difference is seen at once. Rejected: "Categorise", where the values that HERMES
+  learned to suggest are 4 lines among 40; the page "Training", which explains more than it shows; another sentence on
+  "What HERMES sees", whose signs are not all learned.
+- **What the page says of its own limits stays in the image** (2026-12-31): under the corrected chance, "too few past
+  releases to say what it is worth". The film hides no word of a page (R5).
 - **The beginning of the music is prolonged** (2026-12-31), so that its second part still comes with the main question.
   Rejected: starting the film before the music, in silence; letting the change fall in the middle of "What HERMES sees".
 - **"these five" in place of "these two"** (2026-12-31): the film ticks the work items that HERMES itself says to take
@@ -200,7 +214,7 @@ None: the film touches neither the store nor the profile.
 
 ### Open questions
 
-- **Where does the film live?** Proposed: in the repository, about 7 MB each time it is made again.
+None.
 
 ### Impacts on existing specs
 

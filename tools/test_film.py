@@ -97,19 +97,16 @@ class FilmTest(unittest.TestCase):
         rows = re.findall(r"^  \| ([\d.]+) s \| [^|]+ \| ([^|]+) \|", SPEC, re.MULTILINE)
         said = [(0, SCRIPT["opening"]["say"])] + [(shot["at"], shot["say"]) for shot in SCRIPT["shots"] if shot["say"]]
         said.append((SCRIPT["closing"]["at"], SCRIPT["closing"]["say"]))
-        self.assertEqual(7, len(rows))
-        self.assertEqual([it.replace("{count}", "five") for _, it in said], re.findall(r'"([^"]+)"', " ".join(row[1] for row in rows)))
-        starts = {f"{second(at):.1f}" if at else "0": text for at, text in said}
-        for start, sentences in rows:
-            self.assertEqual(starts[start].replace("{count}", "five"), re.search(r'"([^"]+)"', sentences)[1])
+        self.assertEqual(9, len(rows))
+        self.assertEqual([(f"{second(at):.1f}" if at else "0", f'"{text}"'.replace("{count}", "five")) for at, text in said], rows)
         self.assertEqual(SCRIPT["opening"]["until"], SCRIPT["shots"][0]["at"])
         self.assertTrue(all(shot["at"] == int(shot["at"]) for shot in SCRIPT["shots"][1:]))
         for note in (SCRIPT["closing"]["note"], SCRIPT["closing"]["address"]):
             self.assertIn(note, SPEC)
 
     def test_length_and_sizes(self):
-        """film R1, R3, R4: the film lasts 65 s at most, a sentence is 62 px high, a page is enlarged 1.9 times at least when a text is marked on it, and the end stays long enough to be read."""
-        self.assertLessEqual(second(SCRIPT["end"]), 65)
+        """film R1, R3, R4: the film lasts 75 s at most, a sentence is 62 px high, a page is enlarged 1.9 times at least when a text is marked on it, and the end stays long enough to be read."""
+        self.assertLessEqual(second(SCRIPT["end"]), 75)
         self.assertRegex((FILM / "stage.js").read_text(encoding="utf-8"), r"\nconst SENTENCE = 62;")
         for shot in SCRIPT["shots"]:
             for mark in shot.get("marks", []) + ([shot["ticks"]] if "ticks" in shot else []):

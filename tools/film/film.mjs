@@ -22,8 +22,8 @@ const MUSIC = join(HERE, "spring-on-the-horizon.mp3"), ABOUT = join(ROOT, "docs/
 const FPS = 30, WIDTH = 1920, HEIGHT = 1080;
 // The width of the pages filmed, and the density at which they are taken: more than the closest shot needs.
 const PAGE = 900, DENSITY = 2.5;
-// The film weighs 8 MB at most (R1), its picture 200 kB.
-const HEAVIEST = 8e6, HEAVIEST_PICTURE = 2e5;
+// The film weighs 9 MB at most (R1), its picture 200 kB.
+const HEAVIEST = 9e6, HEAVIEST_PICTURE = 2e5;
 // What a person reads in a second, and the time they need when the view moves (R3).
 const PACE = 17, MOVE = 1;
 const FADE = 2.6, JOIN = .03; // seconds: the end of the music, and where a part of it is joined to the next
@@ -116,7 +116,7 @@ async function take() {
     await page.close();
     return { places, picture, width, height };
   };
-  const release = "/milestones/website/2.1", whatIf = "#what-if";
+  const release = "/milestones/website/2.1", whatIf = "#what-if", figures = ".note + dl.figures";
   const opened = (page) => page.locator(whatIf).evaluate((panel) => { panel.open = true; });
   const [list, today, sees, todo, one, links] = await Promise.all([
     view("/work-items?tracker=website", { rows: ["#work-items tbody tr:nth-child(3)", /#\d+/, true] }, { height: 1700 }),
@@ -129,9 +129,14 @@ async function take() {
     view(release, {
       said: ["main p, main h2", /\d+ % chance to be done by its due date/, true], chance: ["main p, main h2", /\d+ % chance to be done by its due date/],
       out: ["main p, main li, main div", /Take ((\S+#\d+(, )?)+)/],
+      pace: ["main .note", /at the pace of the team/], plain: [`${figures} div:last-child .figure`, /\d+ %/],
+      past: ["main .note", /With what past releases really took/], corrected: [`${figures} ~ ${figures} div:last-child .figure`, /\d+ %/],
     }, { height: 1200 }),
     view("/links", { row: ["tr", /The request is resolved, the work is open\./, true], drift: ["td", /The request is resolved, the work is open\./] }, { height: 1700, width: 1280 }),
   ]);
+  // What the machine learning changes (R5): without a chance that it lowers, its part would say nothing.
+  const [plain, corrected] = [one.places.plain, one.places.corrected].map((it) => parseInt(it.text));
+  if (plain <= corrected) throw new Error(`${release}: the past releases do not lower its chance (${plain} %, then ${corrected} %)`);
   // The work items that HERMES itself says to take out of the release, ticked from the top of its table (R5).
   const out = [...one.places.out.text.matchAll(/#(\d+)/g)].map((it) => it[1]);
   const rows = Object.fromEntries(out.map((n) => [`out${n}`, [`${whatIf} tbody tr`, new RegExp(`#${n}\\b`), true]]));
