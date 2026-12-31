@@ -851,7 +851,8 @@ no value of its own and nothing fetched from elsewhere.
   changes size, so that its header stays against the window and the menu of a row opens over the page (R17); opens, on
   load and when the address changes, the panels that hold the element it names (R11).
 - `tools/layout_check.mjs`: a Node script on `playwright-core`, or `playwright`, and the browser of the machine
-  (`CHROME_PATH`, else the installed Chrome, else the one of the library); it takes the address of an application
+  (`CHROME_PATH`, else the installed Chrome, else the one of the library), which `tools/browser.mjs` starts for it and
+  for the film (`film.md`); it takes the address of an application
   started on the demo, finds the pages in its navigation and on its home page, opens them at the five widths,
   writes the long contents of R17 into the tables and opens the folded panels for its second pass, opens every
   other `details` element, the menus and the forms of a row, for a third pass that measures the page alone, after

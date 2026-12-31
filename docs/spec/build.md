@@ -365,8 +365,9 @@ first exercises it is in [`skeleton.md`](skeleton.md).
     (`app/build/jpackage/hermes/bin/hermes --demo --port 8000` in the background, on the virtual screen of `Xvfb`,
     `curl` on `http://127.0.0.1:8000/work-items` every second for up to 60 s until the page holds "440 work items" and
     the output "The window is open.", then `xprop` reads the class of the window and the process is stopped), then the browser check of the pages (`application-theme.md` R17): `npm ci --prefix tools`,
-    the packaged application started again on the demo, `node tools/layout_check.mjs http://127.0.0.1:8000`, the
-    process stopped, and the status of the check for the step. The `hashFiles('settings.gradle.kts')` guards are
+    the packaged application started again on the demo, `node tools/film/film.mjs http://127.0.0.1:8000 --check`
+    (`film.md` R7), `node tools/layout_check.mjs http://127.0.0.1:8000`, the process stopped, and the status of the
+    checks for the step. The `hashFiles('settings.gradle.kts')` guards are
     removed.
   - `native` ("WALL-E (linuxX64)"), `ubuntu-latest`: the same first three steps, `actions/cache` on `~/.konan` (the
     Kotlin/Native toolchain, which `setup-gradle` does not cache) keyed on the runner's OS and the hash of

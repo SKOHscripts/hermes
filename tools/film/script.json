@@ -1,0 +1,31 @@
+{
+  "music": { "first": 1.464, "beats": 116, "again": [[3, 1], [7, 5]] },
+  "opening": { "say": "Your trackers list the work", "until": 0.5 },
+  "shots": [
+    { "view": "today", "at": 0.5, "say": "HERMES helps you steer it",
+      "camera": [{ "at": 1, "on": "moved", "zoom": 2.4 }],
+      "marks": [{ "at": 1.75, "on": "late" }] },
+    { "view": "sees", "at": 3, "say": "It shows what nobody asked about, with the figures",
+      "camera": [{ "at": 3.5, "on": "release", "zoom": 2, "up": 90 }, { "at": 6, "on": "twice", "zoom": 2.3, "up": 60 }],
+      "marks": [{ "at": 4.25, "on": "chance" }, { "at": 6.75, "on": "same" }] },
+    { "view": "todo", "at": 9, "say": "What comes next, in order, and why",
+      "camera": [{ "at": 9, "on": "start", "zoom": 1.95, "up": 150 }],
+      "marks": [{ "at": 10, "on": "next" }] },
+    { "view": "release", "at": 12, "say": "By when, really?",
+      "camera": [{ "at": 12.75, "on": "said", "zoom": 1.94, "up": 70 }],
+      "marks": [{ "at": 13.5, "on": "chance" }] },
+    { "view": "form", "at": 16, "say": "And without these {count}?",
+      "camera": [{ "at": 16, "on": "rows", "zoom": 1.95, "up": -20 }],
+      "ticks": { "at": 16.5, "every": 0.25 } },
+    { "view": "answer", "at": 19, "say": null,
+      "camera": [{ "at": 19, "on": "all", "zoom": 2, "up": 120 }],
+      "marks": [{ "at": 20.5, "on": "result" }] },
+    { "view": "links", "at": 23, "say": "Each request, followed to the work that answers it",
+      "camera": [{ "at": 23.5, "on": "row", "zoom": 1.95, "up": 20 }],
+      "marks": [{ "at": 24.5, "on": "drift" }] }
+  ],
+  "closing": { "at": 27, "say": "Free software, on your machine", "address": "github.com/SKOHscripts/hermes",
+    "note": "Filmed on its demo: the City Library is invented" },
+  "end": 30.5,
+  "poster": 12
+}

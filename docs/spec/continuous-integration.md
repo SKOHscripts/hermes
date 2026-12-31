@@ -100,7 +100,8 @@ this by hand is forgotten, so GitHub runs it on every PR and every push.
 ### Design
 
 - `checks.yml`, job `tools`: checkout with the `wip` submodule, Python 3.11 (the minimum HERMES supports),
-  `pip install --require-hashes -r wip/tools/requirements-site.txt`, `python3 -m unittest discover -s tools -p 'test_*.py'`,
+  `pip install --require-hashes -r wip/tools/requirements-site.txt`, `npm ci --prefix tools` (the browser driver, for
+  the test of `film.md` R7), `python3 -m unittest discover -s tools -p 'test_*.py'`,
   then `python3 wip/tools/make_code_map.py --check`, `python3 tools/traceability.py check`,
   `python3 wip/tools/make_site.py --check`,
   `python3 tools/conformance.py check` and `python3 tools/conformance.py coverage` (`conformance.md` R11),

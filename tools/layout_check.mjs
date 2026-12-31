@@ -30,10 +30,8 @@
 // others measure the pages without a card of the tour.
 // Exit status 1 when it lists one, 2 when it cannot run.
 //
-// It needs `playwright-core`, which `npm ci --prefix tools` installs at the version and the checksum of
-// tools/package-lock.json (or `playwright` where Node finds it, NODE_PATH included), and a browser: the one
-// CHROME_PATH names, else the Chrome of the machine, else the browser that the library installed.
-import { createRequire } from "node:module";
+// It needs `npm ci --prefix tools` and a browser (tools/browser.mjs).
+import { launch } from "./browser.mjs";
 
 const WIDTHS = [360, 683, 960, 1280, 1920];
 const HEIGHT = 900;
@@ -55,34 +53,6 @@ const CARD = 'main > section[aria-labelledby="tour"]:first-of-type';
 const base = (process.argv[2] || "").replace(/\/$/, "");
 if (!/^https?:\/\//.test(base)) {
   console.error("usage: node tools/layout_check.mjs <address of an application started on the demo>");
-  process.exit(2);
-}
-
-function library() {
-  const require = createRequire(import.meta.url);
-  for (const name of ["playwright-core", "playwright"]) {
-    try {
-      return require(name).chromium;
-    } catch (error) {
-      if (error.code !== "MODULE_NOT_FOUND") throw error;
-    }
-  }
-  console.error("layout check: playwright-core is not installed (npm ci --prefix tools)");
-  process.exit(2);
-}
-
-async function launch(chromium) {
-  const args = ["--no-proxy-server"]; // the application is on this machine
-  const ways = process.env.CHROME_PATH ? [{ executablePath: process.env.CHROME_PATH }] : [{ channel: "chrome" }, {}];
-  let last;
-  for (const way of ways) {
-    try {
-      return await chromium.launch({ args, ...way });
-    } catch (error) {
-      last = error;
-    }
-  }
-  console.error(`layout check: no browser to start: ${last.message.split("\n")[0]}`);
   process.exit(2);
 }
 
@@ -256,7 +226,7 @@ async function navigation(page) {
   return [...found].sort();
 }
 
-const browser = await launch(library());
+const browser = await launch("layout check");
 const failures = [];
 let worst = 0;
 let checks = 0;

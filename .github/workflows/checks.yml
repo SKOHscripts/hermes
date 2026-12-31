@@ -37,6 +37,8 @@ jobs:
           python-version: "3.11"
       # Pinned with hashes: the site generator of wip needs markdown-it-py; the code map needs nothing.
       - run: pip install --require-hashes -r wip/tools/requirements-site.txt
+      # The browser driver, for the test of the film on a page that lacks what it shows (docs/spec/film.md R7).
+      - run: npm ci --prefix tools --ignore-scripts --no-audit --no-fund
       - run: python3 -m unittest discover -s tools -p 'test_*.py'
       # Fails when an implemented spec cites code that does not exist; lists modules without spec as warnings.
       - run: python3 wip/tools/make_code_map.py --check
@@ -121,6 +123,7 @@ jobs:
           exit 1
       # No page of the packaged application scrolls sideways, at five widths, in the Chrome of the runner
       # (docs/spec/application-theme.md R17). The driver is the one of tools/package-lock.json, checksum included.
+      # The same demo still holds what the film shows (docs/spec/film.md R7).
       - name: No page scrolls sideways
         run: |
           npm ci --prefix tools --ignore-scripts --no-audit --no-fund
@@ -131,6 +134,7 @@ jobs:
             sleep 1
           done
           status=0
+          node tools/film/film.mjs http://127.0.0.1:8000 --check || status=$?
           node tools/layout_check.mjs http://127.0.0.1:8000 || status=$?
           kill "$pid" || true
           if [ "$status" -ne 0 ]; then cat "$RUNNER_TEMP/hermes-layout.log"; fi
