@@ -1,5 +1,37 @@
 # Changelog
 
+## [1.7.0](https://github.com/SKOHscripts/hermes/compare/v1.6.0...v1.7.0) (2027-01-01)
+
+
+### Features
+
+* **app:** open the demo on City Library, a full invented project [[#490](https://github.com/SKOHscripts/hermes/issues/490)] ([b2647e5](https://github.com/SKOHscripts/hermes/commit/b2647e5d3b38cb91d3d96622d14a1d6b7266eb29))
+
+
+### Bug fixes
+
+* **app:** separate the two sentences of a folded value on a phone [[#490](https://github.com/SKOHscripts/hermes/issues/490)] ([b75c1a5](https://github.com/SKOHscripts/hermes/commit/b75c1a52955f59c5ac02d2beb92f39d194abaea9))
+* **app:** show the stuck work items whole on a phone [[#490](https://github.com/SKOHscripts/hermes/issues/490)] ([3172bbd](https://github.com/SKOHscripts/hermes/commit/3172bbd41ed246db1da0c860552b3c11cd68976d))
+
+
+### Performance
+
+* **backlog:** cut the long lists of work items in pages [[#486](https://github.com/SKOHscripts/hermes/issues/486)] ([a8de634](https://github.com/SKOHscripts/hermes/commit/a8de634bf867941f52ee8ed038ee84c5e55a1a27))
+
+
+### Specs and documentation
+
+* **decisions:** withdraw the pack of vectors to download [[#222](https://github.com/SKOHscripts/hermes/issues/222)] ([401c2b3](https://github.com/SKOHscripts/hermes/commit/401c2b3cf95ac125c0120208d44cfade9772fe0c))
+* **pages:** show what HERMES does in a film of 75 seconds [[#386](https://github.com/SKOHscripts/hermes/issues/386)] ([9348459](https://github.com/SKOHscripts/hermes/commit/93484598f75b745079d7d24957d396841f57237d))
+* **readme:** show HERMES like Kairos, with its badges [[#386](https://github.com/SKOHscripts/hermes/issues/386)] ([b2ef9b2](https://github.com/SKOHscripts/hermes/commit/b2ef9b24cf0aa48acd1d5473df65c6a0c743e95f))
+* **spec:** specify the film that shows what HERMES does [[#386](https://github.com/SKOHscripts/hermes/issues/386)] ([61f23af](https://github.com/SKOHscripts/hermes/commit/61f23af5da2678449b567afb064782ac08634df0))
+* **spec:** specify the invented project that the demo and a new HERMES show [[#490](https://github.com/SKOHscripts/hermes/issues/490)] ([bae93ad](https://github.com/SKOHscripts/hermes/commit/bae93ad69cc7cc386abcbd9bb32899da2f45f44f))
+
+
+### Build
+
+* **site:** take from wip the images and videos of the pages [[#386](https://github.com/SKOHscripts/hermes/issues/386)] ([ed8e8e0](https://github.com/SKOHscripts/hermes/commit/ed8e8e02a74ec8dca9f50dfeb1b446d55eb7b108))
+
 ## [1.6.0](https://github.com/SKOHscripts/hermes/compare/v1.5.0...v1.6.0) (2026-12-30)
 
 
