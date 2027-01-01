@@ -12,6 +12,7 @@ import textwrap
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
+SITE = "https://skohscripts.github.io/hermes/"
 
 # The latest release of GitHub, from a folder: the last argument is the address of the file.
 DOWNLOAD = """#!/bin/sh
@@ -38,17 +39,45 @@ def lines_to_paste(title: str) -> list:
 
 class UserPagesTest(unittest.TestCase):
     def test_readme_points_to_about(self):
-        """user-pages R3: the README links to the five About pages, and keeps "Follow the work" and the licence."""
+        """user-pages R3: the README has its sections in the order of the spec, each user section leads to its About page, and "Development" to the site, the specs and the rules."""
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
-        for heading, url in (("What HERMES does", "about/"), ("Features", "about/features/"), ("Story", "about/story/"),
-                             ("Roadmap", "about/roadmap/"), ("Using HERMES", "about/use/")):
-            self.assertIn(f"\n## {heading}\n", readme)
-            self.assertIn(f"(https://skohscripts.github.io/hermes/{url})", readme)
-        self.assertIn("\n## Follow the work\n", readme)
-        self.assertIn("\n## License\n", readme)
+        parts = re.split(r"^## (.+)\n", readme, flags=re.MULTILINE)
+        sections = dict(zip(parts[1::2], parts[2::2]))
+        pages = {"What HERMES does": "", "Story": "story/", "Machine learning, trained on your past releases": "features/#learning",
+                 "Install": "use/#install", "Features": "features/", "Using HERMES": "use/", "Roadmap": "roadmap/"}
+        self.assertEqual([*pages, "Development", "License"], list(sections))
+        for heading, url in pages.items():
+            self.assertIn(f"({SITE}about/{url})", sections[heading])
+        for link in (SITE, "docs/spec/README.md", f"{SITE}code/", "CLAUDE.md"):
+            self.assertIn(f"({link})", sections["Development"])
+        self.assertIn("(LICENSE)", sections["License"])
+
+    def test_readme_starts_like_that_of_kairos(self):
+        """user-pages R3: the logo, the state of the project, what HERMES is, the introduction, how to install it, then the film; what a link of the README leads to exists, in this repository and on the site."""
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        title, logo, state, what, introduction, install, film = readme.split("\n\n")[:7]
+        self.assertEqual("# HERMES", title)
+        self.assertRegex(logo, r'^<img align="right" src="assets/logo\.svg" width="\d+" alt="HERMES logo">$')
+        badge = re.compile(r"\[!\[([^\]]+)\]\(https://img\.shields\.io/([^)]+)\)\]\(([^)]+)\)")
+        for row, count in ((state, 5), (what, 10)):
+            self.assertEqual(count, len(badge.findall(row)))
+            self.assertEqual("", badge.sub("", row).strip())
+        self.assertTrue(all(url.startswith("badge/") and url.count("-1E7E86?labelColor=3F4D5F") == 1 for _, url, _ in badge.findall(what)))
+        self.assertTrue(introduction.startswith("**") and "use/#install" in install and "film-play.jpg" in film)
+        for link in re.findall(r"\]\(([^)]+)\)", readme):
+            page, _, anchor = link.partition("#")
+            if page.startswith(f"{SITE}about/"):
+                page = f"docs/about/{page.removeprefix(f'{SITE}about/').rstrip('/') or 'index'}.md"
+            elif page.startswith("http"):
+                continue
+            target = ROOT / (page or "README.md")
+            self.assertTrue(target.is_file(), link)
+            if anchor:
+                headings = re.findall(r"^#+ (.+)$", target.read_text(encoding="utf-8"), re.MULTILINE)
+                self.assertIn(anchor, [re.sub(r"[^\w -]", "", it.lower()).replace(" ", "-") for it in headings], link)
 
     def test_film_is_shown(self):
-        """film R9, R10: "What HERMES does" shows the film under its first paragraph, with every sentence of it in text and its music; the README shows its picture first, which leads to that page."""
+        """film R9, R10: "What HERMES does" shows the film under its first paragraph, with every sentence of it in text and its music; the README shows its picture between the way to install HERMES and its warning, and it leads to that page."""
         page = (ROOT / "docs/about/index.md").read_text(encoding="utf-8")
         title, first, film, text = page.split("\n\n")[:4]
         self.assertTrue(title.startswith("# ") and first.startswith("HERMES helps"))
@@ -61,6 +90,7 @@ class UserPagesTest(unittest.TestCase):
         self.assertIn("CC0 1.0", shown)
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
         picture = re.search(r"^\[!\[[^\]]+\]\(docs/about/film-play\.jpg\)\]\(https://skohscripts\.github\.io/hermes/about/\)$", readme, re.MULTILINE)
+        self.assertLess(readme.index("`hermes --demo`"), picture.start())
         self.assertLess(picture.end(), readme.index("> [!WARNING]"))
 
     def test_use_says_how_to_install(self):
